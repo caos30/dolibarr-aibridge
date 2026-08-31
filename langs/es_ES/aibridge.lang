@@ -35,6 +35,7 @@ AIBridgeConnectedProviders=Proveedores conectados
 AIBridgeNoProviders=Aún no hay proveedores conectados: pega una clave API abajo para conectar el primero
 AIBridgeAvailablePresets=Proveedores disponibles
 AIBridgeGetKey=Obtener una clave API
+AIBridgeGetKeyCol=Obtener clave
 AIBridgeAlreadyConnected=ya conectado
 AIBridgeConfirmOverwrite=Este proveedor ya está conectado: la nueva clave sustituirá a la actual. ¿Continuar?
 AIBridgeConnect=Conectar

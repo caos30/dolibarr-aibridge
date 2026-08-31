@@ -49,24 +49,34 @@ $form = new Form($db);
  * Actions
  */
 
-if ($action == 'connect' && GETPOSTISSET('code')) {
-	$code = GETPOST('code', 'aZ09');
-	$apikey = trim(GETPOST('api_key', 'nohtml'));
+if ($action == 'connect') {
 	$custom = array();
 
-	if ($code == 'custom') {
-		$code = aibridge_next_custom_code($db);
-		$custom['label'] = GETPOST('label', 'nohtml');
-		$custom['protocol'] = GETPOST('protocol', 'aZ09');
-		$custom['base_url'] = GETPOST('base_url', 'nohtml');
-		if ($custom['label'] === '' || !in_array($custom['protocol'], array('openai_compatible', 'anthropic_compatible', 'plugin_falai'))
-			|| !preg_match('/^https?:\/\//i', $custom['base_url'])) {
-			setEventMessages($langs->trans('AIBridgeErrCustomFields'), null, 'errors');
-			$action = '';
+	if (GETPOSTISSET('connect')) {
+		// presets single-table form: only the clicked row button (connect[CODE]) is submitted
+		$clicked = GETPOST('connect', 'array');
+		$apikeys = GETPOST('api_key', 'array');
+		$code = count($clicked) ? (string) key($clicked) : '';
+		$apikey = isset($apikeys[$code]) ? trim($apikeys[$code]) : '';
+	} else {
+		// custom provider form
+		$code = GETPOST('code', 'aZ09');
+		$apikey = trim(GETPOST('api_key', 'nohtml'));
+		if ($code == 'custom') {
+			$code = aibridge_next_custom_code($db);
+			$custom['label'] = GETPOST('label', 'nohtml');
+			$custom['protocol'] = GETPOST('protocol', 'aZ09');
+			$custom['base_url'] = GETPOST('base_url', 'nohtml');
+			if ($custom['label'] === '' || !in_array($custom['protocol'], array('openai_compatible', 'anthropic_compatible', 'plugin_falai'))
+				|| !preg_match('/^https?:\/\//i', $custom['base_url'])) {
+				setEventMessages($langs->trans('AIBridgeErrCustomFields'), null, 'errors');
+				$code = '';
+				$action = '';
+			}
 		}
 	}
 
-	if ($action == 'connect') {
+	if ($action == 'connect' && $code !== '') {
 		if ($apikey === '') {
 			setEventMessages($langs->trans('AIBridgeErrNoKey'), null, 'errors');
 		} else {
@@ -178,15 +188,15 @@ if (!count($connected)) {
 		print '<td class="nowraponall">'.dol_escape_htmltag(aibridge_protocol_label($p['protocol'])).'</td>';
 		print '<td class="center">'.$n_models.'</td>';
 		print '<td>'.dol_escape_htmltag($p['def_model']).'</td>';
-		print '<td class="center">'.yn($p['active']).'</td>';
-		print '<td class="right nowrap">';
-		print '<a class="pictofixedwidth" href="'.dol_buildpath('/aibridge/admin/provider.php', 1).'?id='.$p['rowid'].'">'.img_picto($langs->trans('Setup'), 'setup', 'class="paddingright"').$langs->trans('Setup').'</a>';
-
+		print '<td class="center">';
 		if ($p['active']) {
 			print '<a class="pictofixedwidth" href="'.$_SERVER['PHP_SELF'].'?action=setactive&id='.$p['rowid'].'&value=0&token='.newToken().'">'.img_picto($langs->trans('Activated'), 'switch_on').'</a>';
 		} else {
 			print '<a class="pictofixedwidth" href="'.$_SERVER['PHP_SELF'].'?action=setactive&id='.$p['rowid'].'&value=1&token='.newToken().'">'.img_picto($langs->trans('Disabled'), 'switch_off').'</a>';
 		}
+		print '</td>';
+		print '<td class="right nowrap">';
+		print '<a class="pictofixedwidth" href="'.dol_buildpath('/aibridge/admin/provider.php', 1).'?id='.$p['rowid'].'" title="'.dol_escape_htmltag($langs->trans('Setup')).'">'.img_picto($langs->trans('Setup'), 'setup').'</a>';
 		print '<a class="pictofixedwidth" href="'.$_SERVER['PHP_SELF'].'?action=delete&id='.$p['rowid'].'&token='.newToken().'">'.img_picto($langs->trans('Delete'), 'delete').'</a>';
 		print '</td>';
 		print '</tr>';
@@ -195,43 +205,43 @@ if (!count($connected)) {
 	print '<br>';
 }
 
-// == preset catalog (connect forms)
+// == preset catalog (single table, one row per provider)
 
 print load_fiche_titre($langs->trans('AIBridgeAvailablePresets'), '', 'aibridge@aibridge');
+
+print '<form name="aibridge_connect_presets" method="POST" action="'.$_SERVER['PHP_SELF'].'">';
+print '<input type="hidden" name="token" value="'.newToken().'">';
+print '<input type="hidden" name="action" value="connect">';
+
+print '<table class="noborder centpercent">';
+print '<tr class="liste_titre">';
+print '<th>'.$langs->trans('Provider').'</th>';
+print '<th class="center width300">'.$langs->trans('APIKey').'</th>';
+print '<th class="center">'.$langs->trans('AIBridgeGetKeyCol').'</th>';
+print '<th class="right">'.$langs->trans('Action').'</th>';
+print '</tr>';
 
 foreach ($presets as $code => $preset) {
 	$is_connected = isset($connected_codes[$code]);
 	$preset_logo = aibridge_get_provider_logo($db, $code);
 
-	print '<form name="aibridge_connect_'.$code.'" method="POST" action="'.$_SERVER['PHP_SELF'].'">';
-	print '<input type="hidden" name="token" value="'.newToken().'">';
-	print '<input type="hidden" name="action" value="connect">';
-	print '<input type="hidden" name="code" value="'.$code.'">';
-
-	print '<table class="noborder centpercent">';
-	print '<tr class="liste_titre">';
-	print '<th>'.($preset_logo ? '<img src="'.$preset_logo['datauri'].'" alt="" style="height:1.5em;width:1.5em;object-fit:contain;vertical-align:middle;"> ' : img_picto('', $preset['icon'], 'class="pictofixedwidth"')).dol_escape_htmltag($preset['label']).'</th>';
-	print '<th class="center width300">'.$langs->trans('APIKey').'</th>';
-	print '<th class="right">'.$langs->trans('Action').'</th>';
-	print '</tr>';
-
 	print '<tr class="oddeven">';
-	print '<td>';
-	print '<span class="opacitymedium">'.dol_escape_htmltag(aibridge_protocol_label($preset['protocol'])).'</span>';
+	print '<td>'.($preset_logo ? '<img src="'.$preset_logo['datauri'].'" alt="" style="height:1.5em;width:1.5em;object-fit:contain;vertical-align:middle;"> ' : '').dol_escape_htmltag($preset['label']);
+	if ($is_connected) print ' <span class="opacitymedium">('.$langs->trans('AIBridgeAlreadyConnected').')</span>';
+	print '</td>';
+	print '<td class="center"><input type="password" name="api_key['.$code.']" class="minwidth200" autocomplete="new-password" placeholder="sk-..."></td>';
+	print '<td class="center">';
 	if (!empty($preset['url_get_key'])) {
-		print ' &nbsp;·&nbsp; <a href="'.dol_escape_htmltag($preset['url_get_key']).'" target="_blank" rel="noopener noreferrer">'.$langs->trans('AIBridgeGetKey').img_picto('', 'object_globe', 'class="pictofixedwidth paddingleft"').'</a>';
-	}
-	if ($is_connected) {
-		print ' &nbsp;·&nbsp; <span class="opacitymedium">('.$langs->trans('AIBridgeAlreadyConnected').')</span>';
+		print '<a href="'.dol_escape_htmltag($preset['url_get_key']).'" target="_blank" rel="noopener noreferrer" title="'.dol_escape_htmltag($langs->trans('AIBridgeGetKey')).'">'.img_picto($langs->trans('AIBridgeGetKey'), 'globe', 'class="pictofixedwidth"').'</a>';
 	}
 	print '</td>';
-	print '<td class="center"><input type="password" name="api_key" class="minwidth300" autocomplete="new-password" placeholder="sk-..."></td>';
-	print '<td class="right"><input type="submit" class="button"'.($is_connected ? ' onclick="return confirm(\''.dol_escape_js($langs->trans('AIBridgeConfirmOverwrite')).'\')"' : '').' value="'.dol_escape_htmltag($is_connected ? $langs->trans('AIBridgeReconnect') : $langs->trans('AIBridgeConnect')).'"></td>';
+	print '<td class="right"><input type="submit" class="button small" name="connect['.$code.']"'.($is_connected ? ' onclick="return confirm(\''.dol_escape_js($langs->trans('AIBridgeConfirmOverwrite')).'\')"' : '').' value="'.dol_escape_htmltag($is_connected ? $langs->trans('AIBridgeReconnect') : $langs->trans('AIBridgeConnect')).'"></td>';
 	print '</tr>';
-	print '</table>';
-	print '</form>';
-	print '<br>';
 }
+
+print '</table>';
+print '</form>';
+print '<br>';
 
 // == custom provider
 

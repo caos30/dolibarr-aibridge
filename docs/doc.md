@@ -101,5 +101,8 @@ Semver SOLO sobre la fachada. El resto `@internal`. El fallo devuelto es array('
   fix multi-entity assistants. Sin runtime test desde la VM (Apache corre en el host): pendiente
   verificación en navegador por Sergi.
 - **2026-08-31 (sesión 2)**: v1.1.0 logos en DB (D11) + seed desde los SVG/PNG de assistants.
-  Pendiente: disable→re-enable del módulo por Sergi para ejecutar la migración+seed, y
-  checklist de navegador.
+  UX config tras feedback de Sergi: switch ON/OFF dentro de la columna Activado (fuera de
+  Acción), engrane sin texto en Acción, presets en UNA sola tabla (fila por proveedor:
+  proveedor / clave / obtener clave (icono globe, target=_blank) / conectar) con handler
+  unificado (`connect[CODE]` + `api_key[CODE]` en un único form; custom sigue por `code=custom`).
+  Pendiente: checklist de navegador.

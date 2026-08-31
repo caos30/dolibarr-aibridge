@@ -35,6 +35,7 @@ AIBridgeConnectedProviders=Connected providers
 AIBridgeNoProviders=No provider connected yet: paste an API key below to connect the first one
 AIBridgeAvailablePresets=Available providers
 AIBridgeGetKey=Get an API key
+AIBridgeGetKeyCol=Get key
 AIBridgeAlreadyConnected=already connected
 AIBridgeConfirmOverwrite=This provider is already connected: the new key will replace the current one. Continue?
 AIBridgeConnect=Connect
