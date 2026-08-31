@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS llx_aibridge_providers (
   is_preset smallint NOT NULL DEFAULT 1,
   active smallint NOT NULL DEFAULT 0,
   def_model varchar(128) NOT NULL DEFAULT '',
+  logo_format varchar(8) NOT NULL DEFAULT '',
+  logo mediumtext NULL,
   datec datetime DEFAULT NULL,
   tms timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (rowid),

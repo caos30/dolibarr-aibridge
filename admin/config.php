@@ -171,9 +171,10 @@ if (!count($connected)) {
 		$preset = aibridge_preset($p['code']);
 		$icon = !empty($preset['icon']) ? $preset['icon'] : 'fa-plug';
 		$n_models = count(aibridge_get_models($db, $p['rowid']));
+		$logo = aibridge_get_provider_logo($db, $p['code']);
 
 		print '<tr class="oddeven">';
-		print '<td>'.img_picto('', $icon, 'class="pictofixedwidth"').dol_escape_htmltag($p['label']).'</td>';
+		print '<td>'.($logo ? '<img src="'.$logo['datauri'].'" alt="" style="height:1.5em;width:1.5em;object-fit:contain;vertical-align:middle;">' : img_picto('', $icon, 'class="pictofixedwidth"')).' '.dol_escape_htmltag($p['label']).'</td>';
 		print '<td class="nowraponall">'.dol_escape_htmltag(aibridge_protocol_label($p['protocol'])).'</td>';
 		print '<td class="center">'.$n_models.'</td>';
 		print '<td>'.dol_escape_htmltag($p['def_model']).'</td>';
@@ -200,6 +201,7 @@ print load_fiche_titre($langs->trans('AIBridgeAvailablePresets'), '', 'aibridge@
 
 foreach ($presets as $code => $preset) {
 	$is_connected = isset($connected_codes[$code]);
+	$preset_logo = aibridge_get_provider_logo($db, $code);
 
 	print '<form name="aibridge_connect_'.$code.'" method="POST" action="'.$_SERVER['PHP_SELF'].'">';
 	print '<input type="hidden" name="token" value="'.newToken().'">';
@@ -208,7 +210,7 @@ foreach ($presets as $code => $preset) {
 
 	print '<table class="noborder centpercent">';
 	print '<tr class="liste_titre">';
-	print '<th>'.img_picto('', $preset['icon'], 'class="pictofixedwidth"').dol_escape_htmltag($preset['label']).'</th>';
+	print '<th>'.($preset_logo ? '<img src="'.$preset_logo['datauri'].'" alt="" style="height:1.5em;width:1.5em;object-fit:contain;vertical-align:middle;"> ' : img_picto('', $preset['icon'], 'class="pictofixedwidth"')).dol_escape_htmltag($preset['label']).'</th>';
 	print '<th class="center width300">'.$langs->trans('APIKey').'</th>';
 	print '<th class="right">'.$langs->trans('Action').'</th>';
 	print '</tr>';

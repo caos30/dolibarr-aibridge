@@ -238,6 +238,155 @@ function aibridge_set_provider_def_model($db, $rowid, $model)
 }
 
 /**
+ * Max accepted size (raw bytes) of a provider logo upload/seed
+ *
+ * @return	int
+ */
+function aibridge_logo_max_bytes()
+{
+	return 102400;
+}
+
+/**
+ * Sniff the image format of raw logo bytes ('png', 'svg' or '' if unknown/rejected).
+ * SVG is rejected if it embeds script-ish content: we always render it through an
+ * <img src="data:..."> (no script execution there), this is defense in depth.
+ *
+ * @param	string	$bytes	Raw image bytes
+ * @return	string
+ */
+function aibridge_sniff_logo_format($bytes)
+{
+	if (!is_string($bytes) || $bytes === '' || strlen($bytes) > aibridge_logo_max_bytes()) return '';
+	if (strncmp($bytes, "\x89PNG\r\n\x1a\n", 8) === 0) return 'png';
+	$head = strtolower(substr($bytes, 0, 2048));
+	if (strpos($head, '<svg') !== false && strpos($head, '<script') === false
+		&& strpos($head, 'javascript:') === false && strpos($bytes, '<?php') === false) {
+		return 'svg';
+	}
+	return '';
+}
+
+/**
+ * Build the inline data URI of a logo (safe for untrusted SVG: script tags
+ * are not executed inside an <img> context)
+ *
+ * @param	string	$format	'png' or 'svg'
+ * @param	string	$b64	Base64 of the image bytes
+ * @return	string			Data URI, or '' if empty/unknown format
+ */
+function aibridge_provider_logo_datauri($format, $b64)
+{
+	if ($b64 === '' || ($format != 'png' && $format != 'svg')) return '';
+	return 'data:image/'.($format == 'png' ? 'png' : 'svg+xml').';base64,'.$b64;
+}
+
+/**
+ * Return the logo of a provider: DB value first, seed file (img/providers/<code>.svg|png)
+ * as bootstrap fallback. The DB is the single source of truth once seeded (so a
+ * remote presets updater can push new logo data directly).
+ *
+ * @param	DoliDB	$db		Database handler
+ * @param	string	$code	Provider code
+ * @return	array|null		array('format'=>'png|svg', 'base64'=>..., 'datauri'=>..., 'source'=>'db'|'seed') or null
+ */
+function aibridge_get_provider_logo($db, $code)
+{
+	global $conf;
+
+	$code = preg_replace('/[^a-z0-9]/i', '', $code);
+	if ($code === '') return null;
+
+	$sql = "SELECT logo_format, logo FROM ".MAIN_DB_PREFIX."aibridge_providers"
+		." WHERE entity = ".(int) $conf->entity." AND code = '".$db->escape($code)."'"
+		." AND logo IS NOT NULL AND logo != ''";
+	$resql = $db->query($sql);
+	if ($resql && ($obj = $db->fetch_object($resql))) {
+		$datauri = aibridge_provider_logo_datauri($obj->logo_format, $obj->logo);
+		if ($datauri !== '') {
+			return array('format'=>$obj->logo_format, 'base64'=>$obj->logo, 'datauri'=>$datauri, 'source'=>'db');
+		}
+	}
+
+	// bootstrap fallback: bundled seed file (not written to DB here, admin-side seeding does that)
+	$path = dol_buildpath('/aibridge/img/providers/'.$code.'.svg', 0);
+	if (!file_exists($path)) $path = dol_buildpath('/aibridge/img/providers/'.$code.'.png', 0);
+	if (file_exists($path)) {
+		$bytes = (string) file_get_contents($path);
+		$format = aibridge_sniff_logo_format($bytes);
+		if ($format !== '') {
+			$b64 = base64_encode($bytes);
+			return array('format'=>$format, 'base64'=>$b64, 'datauri'=>aibridge_provider_logo_datauri($format, $b64), 'source'=>'seed');
+		}
+	}
+
+	return null;
+}
+
+/**
+ * Store the logo of a provider (base64 + format, entity-checked)
+ *
+ * @param	DoliDB	$db		Database handler
+ * @param	int		$rowid	Provider rowid
+ * @param	string	$format	'png' or 'svg'
+ * @param	string	$b64	Base64 of the image bytes
+ * @return	bool
+ */
+function aibridge_set_provider_logo($db, $rowid, $format, $b64)
+{
+	global $conf;
+	if ($format != 'png' && $format != 'svg') return false;
+	$sql = "UPDATE ".MAIN_DB_PREFIX."aibridge_providers SET"
+		." logo_format = '".$db->escape($format)."'"
+		.", logo = '".$db->escape($b64)."'"
+		." WHERE rowid = ".(int) $rowid." AND entity = ".(int) $conf->entity;
+	return $db->query($sql) ? true : false;
+}
+
+/**
+ * Remove the stored logo of a provider (entity-checked)
+ *
+ * @param	DoliDB	$db		Database handler
+ * @param	int		$rowid	Provider rowid
+ * @return	bool
+ */
+function aibridge_clear_provider_logo($db, $rowid)
+{
+	global $conf;
+	$sql = "UPDATE ".MAIN_DB_PREFIX."aibridge_providers SET logo_format = '', logo = NULL"
+		." WHERE rowid = ".(int) $rowid." AND entity = ".(int) $conf->entity;
+	return $db->query($sql) ? true : false;
+}
+
+/**
+ * Seed stored logos of provider rows that have none, from the bundled seed files
+ * (img/providers/<code>.svg|png). Idempotent, called on module activation so the
+ * DB becomes the single source of truth (a future remote presets updater just
+ * overwrites logo/logo_format with the pushed base64).
+ *
+ * @param	DoliDB	$db		Database handler
+ * @return	int					Number of logos seeded
+ */
+function aibridge_seed_provider_logos($db)
+{
+	$n = 0;
+	foreach (aibridge_get_providers($db) as $p) {
+		$sql = "SELECT logo FROM ".MAIN_DB_PREFIX."aibridge_providers WHERE rowid = ".(int) $p['rowid'];
+		$resql = $db->query($sql);
+		if (!$resql || !($obj = $db->fetch_object($resql)) || !is_null($obj->logo)) continue;
+
+		$path = dol_buildpath('/aibridge/img/providers/'.$p['code'].'.svg', 0);
+		if (!file_exists($path)) $path = dol_buildpath('/aibridge/img/providers/'.$p['code'].'.png', 0);
+		if (!file_exists($path)) continue;
+		$bytes = (string) file_get_contents($path);
+		$format = aibridge_sniff_logo_format($bytes);
+		if ($format === '') continue;
+		if (aibridge_set_provider_logo($db, $p['rowid'], $format, base64_encode($bytes))) $n++;
+	}
+	return $n;
+}
+
+/**
  * Delete a provider row of the current entity, with its models and its key constant
  *
  * @param	DoliDB	$db		Database handler

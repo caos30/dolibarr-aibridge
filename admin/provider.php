@@ -108,6 +108,29 @@ if ($prov && $action == 'setactive') {
 	$action = '';
 }
 
+if ($prov && $action == 'savelogo') {
+	$bytes = '';
+	if (!empty($_FILES['logo']['tmp_name']) && $_FILES['logo']['error'] == 0) {
+		$bytes = (string) file_get_contents($_FILES['logo']['tmp_name']);
+	}
+	$format = aibridge_sniff_logo_format($bytes);
+	if ($format === '') {
+		setEventMessages($langs->trans('AIBridgeErrLogoFormat'), null, 'errors');
+	} elseif (strlen($bytes) > aibridge_logo_max_bytes()) {
+		setEventMessages($langs->trans('AIBridgeErrLogoSize'), null, 'errors');
+	} else {
+		aibridge_set_provider_logo($db, $id, $format, base64_encode($bytes));
+		setEventMessages($langs->trans('AIBridgeLogoSaved'), null, 'mesgs');
+	}
+	$action = '';
+}
+
+if ($prov && $action == 'clearlogo' && GETPOST('confirm', 'alpha') == 'yes') {
+	aibridge_clear_provider_logo($db, $id);
+	setEventMessages($langs->trans('AIBridgeLogoCleared'), null, 'mesgs');
+	$action = '';
+}
+
 if ($prov && $action == 'rekey') {
 	$apikey = trim(GETPOST('api_key', 'nohtml'));
 	if ($apikey === '') {
@@ -149,6 +172,7 @@ if (!$prov) {
 
 $preset = aibridge_preset($prov['code']);
 $icon = !empty($preset['icon']) ? $preset['icon'] : 'fa-plug';
+$logo = aibridge_get_provider_logo($db, $prov['code']);
 $models = aibridge_get_models($db, $id);
 $edit_model_rowid = GETPOSTISSET('editmodel') ? (int) GETPOST('editmodel', 'int') : 0;
 
@@ -158,7 +182,7 @@ print '<div class="div-table-responsive-no-min">';
 print '<table class="noborder centpercent">';
 print '<tr class="liste_titre"><th colspan="4">'.$prov['label'].'</th></tr>';
 print '<tr class="oddeven">';
-print '<td class="width150">'.img_picto('', $icon, 'class="pictofixedwidth"').$langs->trans('Provider').'</td>';
+print '<td class="width150">'.($logo ? '<img src="'.$logo['datauri'].'" alt="" style="height:1.5em;width:1.5em;object-fit:contain;vertical-align:middle;">' : img_picto('', $icon, 'class="pictofixedwidth"')).$langs->trans('Provider').'</td>';
 print '<td>'.dol_escape_htmltag($prov['label']).' <span class="opacitymedium">('.$prov['code'].')</span></td>';
 print '<td class="width150">'.$langs->trans('Protocol').'</td>';
 print '<td>'.dol_escape_htmltag(aibridge_protocol_label($prov['protocol'])).'</td>';
@@ -203,6 +227,39 @@ print '<td><input type="password" name="api_key" class="minwidth300" autocomplet
 print '</tr>';
 print '</table>';
 print '</form><br>';
+
+// == logo (stored in DB as base64 + format; seed file is only the bootstrap fallback)
+
+print '<table class="noborder centpercent">';
+print '<tr class="liste_titre"><th colspan="2">'.$langs->trans('AIBridgeLogo').'</th></tr>';
+print '<tr class="oddeven">';
+print '<td class="width150">'.$langs->trans('AIBridgeCurrentLogo').'</td>';
+print '<td>';
+if ($logo) {
+	print '<img src="'.$logo['datauri'].'" alt="" style="height:2.5em;width:2.5em;object-fit:contain;vertical-align:middle;"> ';
+	print '<span class="opacitymedium">('.$logo['format'].', '.dol_escape_htmltag($langs->trans($logo['source'] == 'db' ? 'AIBridgeLogoFromDb' : 'AIBridgeLogoFromSeed')).')</span>';
+} else {
+	print '<span class="opacitymedium">'.$langs->trans('AIBridgeNoLogo').'</span>';
+}
+print '</td>';
+print '</tr>';
+print '<tr class="oddeven">';
+print '<td>'.$langs->trans('AIBridgeLogoReplace').'</td>';
+print '<td>';
+print '<form name="aibridge_savelogo" method="POST" action="'.$_SERVER['PHP_SELF'].'" enctype="multipart/form-data">';
+print '<input type="hidden" name="token" value="'.newToken().'">';
+print '<input type="hidden" name="id" value="'.$id.'">';
+print '<input type="hidden" name="action" value="savelogo">';
+print '<input type="file" name="logo" accept=".png,.svg,image/png,image/svg+xml"> ';
+print '<span class="opacitymedium">'.$langs->trans('AIBridgeLogoHelp', round(aibridge_logo_max_bytes() / 1024)).'</span> ';
+print '<input type="submit" class="button" value="'.$langs->trans('AIBridgeLogoUpload').'">';
+print '</form>';
+if ($logo) {
+	print ' <a class="butActionDelete small" style="margin-top:4px" href="'.$_SERVER['PHP_SELF'].'?id='.$id.'&action=clearlogo&confirm=yes&token='.newToken().'">'.$langs->trans('AIBridgeLogoClear').'</a>';
+}
+print '</td>';
+print '</tr>';
+print '</table><br>';
 
 // == models table
 

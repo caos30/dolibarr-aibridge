@@ -126,6 +126,19 @@ class modAibridge extends DolibarrModules
 		$result = $this->_load_tables('/aibridge/sql/');
 		if ($result < 0) return -1;
 
+		// Migration 1.0.0 -> 1.1.0: logo columns on providers (idempotent, for installs
+		// whose table predates the updated llx_aibridge_providers.sql)
+		dol_include_once('/aibridge/lib/aibridge.lib.php');
+		$resql = $db->query("SELECT logo_format FROM ".MAIN_DB_PREFIX."aibridge_providers LIMIT 0");
+		if (!$resql) {
+			$db->query("ALTER TABLE ".MAIN_DB_PREFIX."aibridge_providers"
+				." ADD COLUMN logo_format varchar(8) NOT NULL DEFAULT '' AFTER def_model"
+				.", ADD COLUMN logo mediumtext NULL AFTER logo_format");
+		}
+
+		// Seed stored logos from the bundled img/providers/ files (DB = source of truth)
+		if (function_exists('aibridge_seed_provider_logos')) aibridge_seed_provider_logos($db);
+
 		$sql = array();
 
 		return $this->_init($sql, $options);

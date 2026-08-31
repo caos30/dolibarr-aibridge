@@ -73,3 +73,17 @@ AIBridgeResult=Resultado
 AIBridgeUsableOnly=solo modelos utilizables
 AIBridgeConsumer=Módulo consumidor
 AIBridgeTokens=Tokens
+
+AIBridgeLogo=Logotipo del proveedor
+AIBridgeCurrentLogo=Logotipo actual
+AIBridgeLogoReplace=Subir o sustituir
+AIBridgeLogoHelp=PNG o SVG, máx. %s KB. Se guarda en la base de datos (base64 + formato), no como fichero
+AIBridgeLogoUpload=Subir
+AIBridgeLogoClear=Quitar logotipo
+AIBridgeLogoSaved=Logotipo guardado en la base de datos
+AIBridgeLogoCleared=Logotipo eliminado
+AIBridgeErrLogoFormat=Formato no admitido: usa un PNG válido o un SVG sin contenido de tipo script
+AIBridgeErrLogoSize=El fichero supera el tamaño máximo permitido
+AIBridgeNoLogo=Sin logotipo
+AIBridgeLogoFromDb=guardado en la base de datos
+AIBridgeLogoFromSeed=logotipo de serie del módulo

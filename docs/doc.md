@@ -30,6 +30,7 @@ Posicionamiento (§19.4.5 de assistants/doc.md): sin compat con el AI nativo v24
 | D8 | fix multi-entity de assistants §15.4 hecho en la misma sesión (commit aparte en repo assistants) |
 | D9 | doc ancla bifurcado: este fichero. assistants/doc.md queda como historia+roadmap de assistants |
 | D10 | heurística mínima de capabilities por nombre + override manual en admin |
+| D11 | logos de proveedor en DB (`logo_format` + `logo` base64, no paths ni BLOB crudo): transporte directo para el futuro updater remoto de presets, render por `<img src="data:...">` (SVG no ejecuta script en contexto img), seed en `img/providers/` poblado al activar (DB = fuente de verdad), upload/clear manual en provider.php, máx 100 KB con sniffing (rechaza `<script`/`javascript:`/`<?php` en SVG) |
 
 Regla de oro añadida en implementación: si `/models` responde 401/403 NO se cae al catálogo
 fallback (la validación de la key es la garantía del guardado). Fallback solo para 404/5xx/red.
@@ -48,8 +49,9 @@ aibridge/
 ├── lib/aibridge_presets.lib.php         # CATÁLOGO presets (datos): protocol, base_url, url_get_key, icon, def_model, fallback_models
 ├── lib/aibridge.lib.php                 # DAO entity-aware: providers/models CRUD, sync_models, heurística caps, telemetría, autoclean
 ├── lib/aibridge_admin.lib.php           # pestañas admin
+├── img/providers/<code>.{svg,png}       # logos SEMILLA (assistants), se pueblan en DB al activar (DB = fuente de verdad)
 ├── admin/config.php                     # conectados + presets + custom (connect valida key y sincroniza)
-├── admin/provider.php                   # detalle: usable/visible/def_model/resync/caps manual (caps_source=manual)
+├── admin/provider.php                   # detalle: usable/visible/def_model/resync/caps manual + logo upload/clear (caps_source=manual)
 ├── admin/tester.php                     # probador = consumidor mínimo de la fachada
 ├── admin/calls.php                      # telemetría entity-scoped + autoclean
 └── langs/{en_US,es_ES}/aibridge.lang
@@ -78,6 +80,10 @@ Semver SOLO sobre la fachada. El resto `@internal`. El fallo devuelto es array('
 - [x] v1.0.0 completa (sesión 2026-08-31): tablas, fachada, 2 conectores + plugin fal, presets,
       admin (config/provider/tester/calls), langs en/es, picto, README, COPYING, repo git.
 - [x] Fix multi-entity assistants §15.4 (repo assistants, mismo día).
+- [x] v1.1.0 (sesión 2026-08-31): **logos de proveedor en DB** (D11) — columnas
+      `logo_format`+`logo` (base64) en llx_aibridge_providers, migración idempotente en
+      init() (ALTER solo si faltan columnas), seed desde img/providers/ al activar,
+      logo visible en config/provider, upload/clear en provider.php (sniff + máx 100 KB).
 - [ ] **Validación en navegador de Sergi** (checklist en el mensaje de cierre de sesión).
 - [ ] v1.1: repo central de presets (catalog.json en imasdeweb.com, opt-in, diff-visible de
       base_url para presets activos — seguridad §18.2), logos de proveedores, más idiomas,
@@ -94,3 +100,6 @@ Semver SOLO sobre la fachada. El resto `@internal`. El fallo devuelto es array('
 - **2026-08-31 (sesión 1 de construcción)**: cerradas D1–D10. Construida la v1.0.0 completa +
   fix multi-entity assistants. Sin runtime test desde la VM (Apache corre en el host): pendiente
   verificación en navegador por Sergi.
+- **2026-08-31 (sesión 2)**: v1.1.0 logos en DB (D11) + seed desde los SVG/PNG de assistants.
+  Pendiente: disable→re-enable del módulo por Sergi para ejecutar la migración+seed, y
+  checklist de navegador.

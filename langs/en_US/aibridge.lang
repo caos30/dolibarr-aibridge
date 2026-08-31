@@ -73,3 +73,17 @@ AIBridgeResult=Result
 AIBridgeUsableOnly=usable models only
 AIBridgeConsumer=Consumer module
 AIBridgeTokens=Tokens
+
+AIBridgeLogo=Provider logo
+AIBridgeCurrentLogo=Current logo
+AIBridgeLogoReplace=Upload or replace
+AIBridgeLogoHelp=PNG or SVG, max %s KB. Stored in the database (base64 + format), not as a file
+AIBridgeLogoUpload=Upload
+AIBridgeLogoClear=Remove logo
+AIBridgeLogoSaved=Logo saved into the database
+AIBridgeLogoCleared=Logo removed
+AIBridgeErrLogoFormat=Unsupported format: use a valid PNG or a script-free SVG
+AIBridgeErrLogoSize=The file exceeds the maximum allowed size
+AIBridgeNoLogo=No logo
+AIBridgeLogoFromDb=stored in the database
+AIBridgeLogoFromSeed=bundled module logo
