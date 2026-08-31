@@ -1,0 +1,308 @@
+<?php
+/* Copyright (C) 2026 Sergi Rodrigues <proyectos@imasdeweb.com>
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * \file		htdocs/custom/aibridge/admin/provider.php
+ * \ingroup	aibridge
+ * \brief		Provider detail: default model, usable/visible flags, capability overrides, model resync
+ */
+
+// Load Dolibarr environment
+$res = 0;
+if (!$res && !empty($_SERVER['DOL_DOCUMENT_ROOT']) && file_exists($_SERVER['DOL_DOCUMENT_ROOT'].'/main.inc.php')) $res = @include $_SERVER['DOL_DOCUMENT_ROOT'].'/main.inc.php';
+if (!$res && file_exists(__DIR__.'/../../../main.inc.php')) $res = @include __DIR__.'/../../../main.inc.php';	// from htdocs/custom/aibridge/admin
+if (!$res && file_exists(__DIR__.'/../../main.inc.php')) $res = @include __DIR__.'/../../main.inc.php';			// from htdocs/aibridge/admin
+if (!$res) die('Include of main fails');
+
+require_once DOL_DOCUMENT_ROOT.'/core/lib/admin.lib.php';
+dol_include_once('/aibridge/lib/aibridge.lib.php');
+dol_include_once('/aibridge/lib/aibridge_admin.lib.php');
+
+// access restricted to administrators
+if (empty($user->id) || empty($user->admin)) accessforbidden();
+
+$langs->load('aibridge@aibridge');
+$langs->load('admin');
+
+$id = (int) GETPOST('id', 'int');
+$action = GETPOST('action', 'aZ09');
+
+$prov = null;
+foreach (aibridge_get_providers($db) as $p) if ($p['rowid'] == $id) $prov = $p;
+if (!$prov) {
+	$langs->load('errors');
+	setEventMessages($langs->trans('ErrorRecordNotFound'), null, 'errors');
+	$action = 'notfound';
+}
+
+
+/*
+ * Actions
+ */
+
+if ($prov && $action == 'savemodels') {
+	$usable = GETPOST('usable', 'array');
+	$visible = GETPOST('visible', 'array');
+	$defmodel = GETPOST('defmodel', 'nohtml');
+
+	foreach (aibridge_get_models($db, $id) as $model_id => $m) {
+		aibridge_update_model($db, $m['rowid'], $id, array(
+			'usable' => !empty($usable[$m['rowid']]) ? 1 : 0,
+			'visible' => !empty($visible[$m['rowid']]) ? 1 : 0,
+		));
+	}
+	if ($defmodel !== '') aibridge_set_provider_def_model($db, $id, $defmodel);
+	setEventMessages($langs->trans('SetupSaved'), null, 'mesgs');
+	$action = '';
+}
+
+if ($prov && $action == 'savecaps' && GETPOSTISSET('model_rowid')) {
+	$model_rowid = (int) GETPOST('model_rowid', 'int');
+	aibridge_update_model($db, $model_rowid, $id, array(
+		'type' => GETPOST('type', 'aZ09'),
+		'vision' => trim(GETPOST('vision', 'nohtml')),
+		'reasoning' => GETPOSTISSET('reasoning') ? 1 : 0,
+		'web_search' => GETPOSTISSET('web_search') ? 1 : 0,
+		'context' => trim(GETPOST('context', 'nohtml')),
+		'max_output' => trim(GETPOST('max_output', 'nohtml')),
+		'caps_source' => 'manual',
+	));
+	setEventMessages($langs->trans('SetupSaved'), null, 'mesgs');
+	$action = '';
+}
+
+if ($prov && $action == 'resync') {
+	$key = aibridge_get_provider_key($prov['code']);
+	if ($key === '') {
+		setEventMessages($langs->trans('AIBridgeErrNoKey'), null, 'errors');
+	} else {
+		$sync = aibridge_sync_models($db, $prov, $key);
+		if ($sync['ok']) {
+			setEventMessages($langs->trans('AIBridgeSynced', $sync['n_models'], $sync['source']), null, 'mesgs');
+		} else {
+			setEventMessages($langs->trans('AIBridgeKeySavedButSync', $sync['error']), null, 'warnings');
+		}
+	}
+	$action = '';
+}
+
+if ($prov && $action == 'setactive') {
+	$value = GETPOST('value', 'int') ? 1 : 0;
+	aibridge_set_provider_active($db, $id, $value);
+	setEventMessages($langs->trans('SetupSaved'), null, 'mesgs');
+	$prov['active'] = $value;
+	$action = '';
+}
+
+if ($prov && $action == 'rekey') {
+	$apikey = trim(GETPOST('api_key', 'nohtml'));
+	if ($apikey === '') {
+		setEventMessages($langs->trans('AIBridgeErrNoKey'), null, 'errors');
+	} else {
+		aibridge_upsert_provider($db, $prov['code'], $apikey);
+		$prov = aibridge_get_provider($db, $prov['code']);
+		$sync = aibridge_sync_models($db, $prov, $apikey);
+		if ($sync['ok']) {
+			aibridge_set_provider_active($db, $id, true);
+			$prov['active'] = 1;
+			setEventMessages($langs->trans('AIBridgeConnected', $prov['label'], $sync['n_models']), null, 'mesgs');
+		} else {
+			setEventMessages($langs->trans('AIBridgeKeySavedButSync', $sync['error']), null, 'warnings');
+		}
+	}
+	$action = '';
+}
+
+
+/*
+ * View
+ */
+
+$help_url = '';
+$title = $langs->trans('Module570019Name').' - '.($prov ? $prov['label'] : '');
+llxHeader('', $title, $help_url);
+
+$head = aibridge_admin_prepare_head();
+print dol_get_fiche_head($head, 'providers', $title, -1, 'aibridge@aibridge');
+
+if (!$prov) {
+	print '<div class="error">'.$langs->trans('ErrorRecordNotFound').'</div>';
+	print dol_get_fiche_end();
+	llxFooter();
+	$db->close();
+	exit;
+}
+
+$preset = aibridge_preset($prov['code']);
+$icon = !empty($preset['icon']) ? $preset['icon'] : 'fa-plug';
+$models = aibridge_get_models($db, $id);
+$edit_model_rowid = GETPOSTISSET('editmodel') ? (int) GETPOST('editmodel', 'int') : 0;
+
+// == summary card
+
+print '<div class="div-table-responsive-no-min">';
+print '<table class="noborder centpercent">';
+print '<tr class="liste_titre"><th colspan="4">'.$prov['label'].'</th></tr>';
+print '<tr class="oddeven">';
+print '<td class="width150">'.img_picto('', $icon, 'class="pictofixedwidth"').$langs->trans('Provider').'</td>';
+print '<td>'.dol_escape_htmltag($prov['label']).' <span class="opacitymedium">('.$prov['code'].')</span></td>';
+print '<td class="width150">'.$langs->trans('Protocol').'</td>';
+print '<td>'.dol_escape_htmltag(aibridge_protocol_label($prov['protocol'])).'</td>';
+print '</tr>';
+print '<tr class="oddeven">';
+print '<td>'.$langs->trans('AIBridgeBaseUrl').'</td>';
+print '<td>'.dol_escape_htmltag($prov['base_url']).'</td>';
+print '<td>'.$langs->trans('Activated').'</td>';
+print '<td>'.yn($prov['active']).'</td>';
+print '</tr>';
+if (!empty($prov['url_get_key'])) {
+	print '<tr class="oddeven">';
+	print '<td>'.$langs->trans('APIKey').'</td>';
+	print '<td colspan="3"><a href="'.dol_escape_htmltag($prov['url_get_key']).'" target="_blank" rel="noopener noreferrer">'.$langs->trans('AIBridgeGetKey').'</a></td>';
+	print '</tr>';
+}
+print '</table>';
+print '</div><br>';
+
+// == toolbar
+
+print '<div class="tabsAction">';
+print '<a class="butAction" href="'.$_SERVER['PHP_SELF'].'?id='.$id.'&action=resync&token='.newToken().'">'.$langs->trans('AIBridgeResyncModels').'</a>';
+if ($prov['active']) {
+	print '<a class="butActionDelete" href="'.$_SERVER['PHP_SELF'].'?id='.$id.'&action=setactive&value=0&token='.newToken().'">'.$langs->trans('Disable').'</a>';
+} else {
+	print '<a class="butAction" href="'.$_SERVER['PHP_SELF'].'?id='.$id.'&action=setactive&value=1&token='.newToken().'">'.$langs->trans('Activate').'</a>';
+}
+print '</div><br>';
+
+// == change key form
+
+print '<form name="aibridge_rekey" method="POST" action="'.$_SERVER['PHP_SELF'].'">';
+print '<input type="hidden" name="token" value="'.newToken().'">';
+print '<input type="hidden" name="id" value="'.$id.'">';
+print '<input type="hidden" name="action" value="rekey">';
+print '<table class="noborder centpercent">';
+print '<tr class="liste_titre"><th colspan="2">'.$langs->trans('AIBridgeChangeKey').'</th></tr>';
+print '<tr class="oddeven">';
+print '<td>'.$langs->trans('APIKey').'</td>';
+print '<td><input type="password" name="api_key" class="minwidth300" autocomplete="new-password"> <input type="submit" class="button" value="'.$langs->trans('Save').'"></td>';
+print '</tr>';
+print '</table>';
+print '</form><br>';
+
+// == models table
+
+print '<form name="aibridge_models" method="POST" action="'.$_SERVER['PHP_SELF'].'">';
+print '<input type="hidden" name="token" value="'.newToken().'">';
+print '<input type="hidden" name="id" value="'.$id.'">';
+print '<input type="hidden" name="action" value="savemodels">';
+
+print '<div class="div-table-responsive-no-min">';
+print '<table class="noborder centpercent">';
+print '<tr class="liste_titre">';
+print '<th class="center">'.$langs->trans('AIBridgeDefaultModel').'</th>';
+print '<th>'.$langs->trans('Model').'</th>';
+print '<th>'.$langs->trans('Type').'</th>';
+print '<th class="center">'.$langs->trans('AIBridgeUsable').'</th>';
+print '<th class="center">'.$langs->trans('AIBridgeVisible').'</th>';
+print '<th>'.$langs->trans('AIBridgeCapabilities').'</th>';
+print '<th>'.$langs->trans('Context').'</th>';
+print '<th class="right">'.$langs->trans('Action').'</th>';
+print '</tr>';
+
+if (!count($models)) {
+	print '<tr class="oddeven"><td colspan="8"><span class="opacitymedium">'.$langs->trans('AIBridgeNoModels').'</span></td></tr>';
+}
+
+$show_all = GETPOST('showall', 'int');
+$displayed = 0;
+foreach ($models as $m) {
+	// usable=0 & visible=0 rows are noise (embeddings, tts...): hidden unless asked
+	if (!$show_all && !$m['usable'] && !$m['visible']) continue;
+	$displayed++;
+
+	$is_editing = ($edit_model_rowid == $m['rowid']);
+
+	print '<tr class="oddeven">';
+	print '<td class="center"><input type="radio" name="defmodel" value="'.dol_escape_htmltag($m['model']).'"'.($prov['def_model'] == $m['model'] ? ' checked' : '').'></td>';
+	print '<td>'.dol_escape_htmltag($m['model']).'</td>';
+
+	if ($is_editing) {
+		print '<td colspan="6"><span class="opacitymedium">'.$langs->trans('AIBridgeEditingBelow').'</span></td>';
+	} else {
+		print '<td>'.dol_escape_htmltag($m['type']).'</td>';
+		print '<td class="center"><input type="checkbox" name="usable['.$m['rowid'].']"'.($m['usable'] ? ' checked' : '').'></td>';
+		print '<td class="center"><input type="checkbox" name="visible['.$m['rowid'].']"'.($m['visible'] ? ' checked' : '').'></td>';
+
+		$caps = array();
+		if ($m['vision'] !== '') $caps[] = $langs->trans('AIBridgeVision');
+		if ($m['reasoning']) $caps[] = $langs->trans('AIBridgeReasoning');
+		if ($m['web_search']) $caps[] = $langs->trans('AIBridgeWebSearch');
+		print '<td>'.(count($caps) ? implode(' · ', $caps) : '-').'<span class="opacitymedium"> ('.$m['caps_source'].')</span></td>';
+		print '<td>'.dol_escape_htmltag($m['context']).'</td>';
+		print '<td class="right"><a class="pictofixedwidth" href="'.$_SERVER['PHP_SELF'].'?id='.$id.'&editmodel='.$m['rowid'].'&token='.newToken().'">'.img_picto($langs->trans('Edit'), 'edit').'</a></td>';
+	}
+	print '</tr>';
+}
+print '</table>';
+print '</div>';
+
+if ($displayed) {
+	print '<br><input type="submit" class="button" value="'.$langs->trans('Save').'">';
+}
+
+$hidden_count = count($models) - $displayed;
+if (!$show_all && $hidden_count > 0) {
+	print ' &nbsp; <a class="inline-block paddingleft" href="'.$_SERVER['PHP_SELF'].'?id='.$id.'&showall=1&token='.newToken().'">'.$langs->trans('AIBridgeShowHiddenModels', $hidden_count).'</a>';
+}
+print '</form>';
+
+// == capability editor (own form, below the table: no nested forms)
+
+$edit_model = null;
+if ($edit_model_rowid) {
+	foreach ($models as $m) if ($m['rowid'] == $edit_model_rowid) $edit_model = $m;
+}
+
+if (is_array($edit_model)) {
+	print '<br>'.load_fiche_titre($langs->trans('AIBridgeEditCaps', $edit_model['model']), '', '');
+	print '<form name="aibridge_caps" method="POST" action="'.$_SERVER['PHP_SELF'].'">';
+	print '<input type="hidden" name="token" value="'.newToken().'">';
+	print '<input type="hidden" name="id" value="'.$id.'">';
+	print '<input type="hidden" name="action" value="savecaps">';
+	print '<input type="hidden" name="model_rowid" value="'.$edit_model['rowid'].'">';
+	print '<table class="noborder centpercent">';
+	print '<tr class="liste_titre"><th class="width250">'.$langs->trans('Field').'</th><th>'.$langs->trans('Value').'</th></tr>';
+	print '<tr class="oddeven"><td>'.$langs->trans('Type').'</td><td><select name="type" class="flat">';
+	foreach (array('conversation', 'embeddings', 'image-gen', 'other') as $t) {
+		print '<option value="'.$t.'"'.($edit_model['type'] == $t ? ' selected' : '').'>'.$t.'</option>';
+	}
+	print '</select></td></tr>';
+	print '<tr class="oddeven"><td>'.$langs->trans('AIBridgeVision').'</td><td><input type="text" name="vision" class="width200" value="'.dol_escape_htmltag($edit_model['vision']).'" placeholder="1 or .jpg,.png"></td></tr>';
+	print '<tr class="oddeven"><td>'.$langs->trans('AIBridgeReasoning').'</td><td><input type="checkbox" name="reasoning"'.($edit_model['reasoning'] ? ' checked' : '').'></td></tr>';
+	print '<tr class="oddeven"><td>'.$langs->trans('AIBridgeWebSearch').'</td><td><input type="checkbox" name="web_search"'.($edit_model['web_search'] ? ' checked' : '').'></td></tr>';
+	print '<tr class="oddeven"><td>'.$langs->trans('Context').'</td><td><input type="text" name="context" class="width50" value="'.dol_escape_htmltag($edit_model['context']).'"></td></tr>';
+	print '<tr class="oddeven"><td>'.$langs->trans('AIBridgeMaxOutput').'</td><td><input type="text" name="max_output" class="width50" value="'.dol_escape_htmltag($edit_model['max_output']).'"></td></tr>';
+	print '<tr class="oddeven"><td></td><td><input type="submit" class="button" value="'.$langs->trans('Save').'"></td></tr>';
+	print '</table>';
+	print '</form>';
+}
+
+print dol_get_fiche_end();
+
+llxFooter();
+$db->close();

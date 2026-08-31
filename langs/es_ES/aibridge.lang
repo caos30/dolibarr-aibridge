@@ -1,0 +1,75 @@
+# Copyright (C) 2026 Sergi Rodrigues <proyectos@imasdeweb.com>
+# License: GNU GPL v3 or later
+# Es-ES language file for AI-Bridge
+
+Module570019Name=AI-Bridge
+Module570019Desc=Capa de conectividad IA compartida para Dolibarr: proveedores con claves cifradas por entidad, listas de modelos autodetectadas y una fachada normalizada (AIBridge::chat/embed/image/listModels) que consumen otros módulos
+
+Providers=Proveedores
+Tester=Probador
+APIKey=Clave API
+Activated=Activado
+Disabled=Desactivado
+Protocol=Protocolo
+Provider=Proveedor
+Model=Modelo
+Type=Tipo
+Context=Contexto
+Label=Etiqueta
+Action=Acción
+Edit=Editar
+Save=Guardar
+Show=Ver
+Search=Buscar
+Limit=Límite
+User=Usuario
+Date=Fecha
+Activate=Activar
+Disable=Desactivar
+Delete=Eliminar
+Value=Valor
+Field=Campo
+
+AIBridgeCalls=Llamadas API
+AIBridgeConnectedProviders=Proveedores conectados
+AIBridgeNoProviders=Aún no hay proveedores conectados: pega una clave API abajo para conectar el primero
+AIBridgeAvailablePresets=Proveedores disponibles
+AIBridgeGetKey=Obtener una clave API
+AIBridgeAlreadyConnected=ya conectado
+AIBridgeConfirmOverwrite=Este proveedor ya está conectado: la nueva clave sustituirá a la actual. ¿Continuar?
+AIBridgeConnect=Conectar
+AIBridgeReconnect=Reconectar
+AIBridgeCustomProvider=Proveedor personalizado (self-hosted, Ollama, LM Studio, OpenRouter, ...)
+AIBridgeBaseUrl=URL base
+AIBridgeModels=Modelos
+AIBridgeDefaultModel=Modelo por defecto
+AIBridgeErrCustomFields=El proveedor personalizado necesita una etiqueta, un protocolo conocido y una URL base que empiece por http:// o https://
+AIBridgeErrNoKey=Introduce una clave API
+AIBridgeErrNoPrompt=Escribe un prompt
+AIBridgeConnected=Proveedor "%s" conectado: %s modelos detectados
+AIBridgeKeySavedButSync=Clave guardada, pero no se pudo recuperar la lista de modelos: %s
+AIBridgeErrSaving=Error al guardar el proveedor
+AIBridgeErrNotFound=Proveedor no encontrado
+AIBridgeErrDeleting=Error al eliminar el proveedor
+AIBridgeConfirmDeleteProvider=¿Eliminar este proveedor con sus modelos y su clave almacenada?
+AIBridgeResyncModels=Resincronizar modelos
+AIBridgeSynced=%s modelos sincronizados (origen: %s)
+AIBridgeChangeKey=Cambiar la clave API
+AIBridgeUsable=Utilizable
+AIBridgeVisible=Visible
+AIBridgeCapabilities=Capacidades
+AIBridgeVision=Visión
+AIBridgeReasoning=Razonamiento
+AIBridgeWebSearch=Búsqueda web
+AIBridgeMaxOutput=Salida máx.
+AIBridgeEditingBelow=Edita las capacidades en el formulario de abajo
+AIBridgeEditCaps=Capacidades de %s
+AIBridgeNoModels=Aún no hay modelos: pulsa "Resincronizar modelos" o reconecta la clave
+AIBridgeShowHiddenModels=Mostrar %s modelos ocultos (embeddings, tts, ...)
+AIBridgeSystemMessage=Mensaje de sistema
+AIBridgePrompt=Prompt
+AIBridgeRunTest=Enviar
+AIBridgeResult=Resultado
+AIBridgeUsableOnly=solo modelos utilizables
+AIBridgeConsumer=Módulo consumidor
+AIBridgeTokens=Tokens

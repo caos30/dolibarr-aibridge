@@ -1,0 +1,75 @@
+# Copyright (C) 2026 Sergi Rodrigues <proyectos@imasdeweb.com>
+# License: GNU GPL v3 or later
+# En-US language file for AI-Bridge
+
+Module570019Name=AI-Bridge
+Module570019Desc=Shared AI connectivity layer for Dolibarr: providers with per-entity encrypted keys, autodetected model lists and a normalized facade (AIBridge::chat/embed/image/listModels) that other modules consume
+
+Providers=Providers
+Tester=Tester
+APIKey=API key
+Activated=Activated
+Disabled=Disabled
+Protocol=Protocol
+Provider=Provider
+Model=Model
+Type=Type
+Context=Context
+Label=Label
+Action=Action
+Edit=Edit
+Save=Save
+Show=Show
+Search=Search
+Limit=Limit
+User=User
+Date=Date
+Activate=Activate
+Disable=Disable
+Delete=Delete
+Value=Value
+Field=Field
+
+AIBridgeCalls=API calls
+AIBridgeConnectedProviders=Connected providers
+AIBridgeNoProviders=No provider connected yet: paste an API key below to connect the first one
+AIBridgeAvailablePresets=Available providers
+AIBridgeGetKey=Get an API key
+AIBridgeAlreadyConnected=already connected
+AIBridgeConfirmOverwrite=This provider is already connected: the new key will replace the current one. Continue?
+AIBridgeConnect=Connect
+AIBridgeReconnect=Reconnect
+AIBridgeCustomProvider=Custom provider (self-hosted, Ollama, LM Studio, OpenRouter, ...)
+AIBridgeBaseUrl=Base URL
+AIBridgeModels=Models
+AIBridgeDefaultModel=Default model
+AIBridgeErrCustomFields=Custom provider needs a label, a known protocol and a base URL starting with http:// or https://
+AIBridgeErrNoKey=Please provide an API key
+AIBridgeErrNoPrompt=Please write a prompt
+AIBridgeConnected=Provider "%s" connected: %s models detected
+AIBridgeKeySavedButSync=Key saved, but the model list could not be retrieved: %s
+AIBridgeErrSaving=Error saving the provider
+AIBridgeErrNotFound=Provider not found
+AIBridgeErrDeleting=Error deleting the provider
+AIBridgeConfirmDeleteProvider=Delete this provider with its models and its stored key?
+AIBridgeResyncModels=Re-synchronize models
+AIBridgeSynced=%s models synchronized (source: %s)
+AIBridgeChangeKey=Change the API key
+AIBridgeUsable=Usable
+AIBridgeVisible=Visible
+AIBridgeCapabilities=Capabilities
+AIBridgeVision=Vision
+AIBridgeReasoning=Reasoning
+AIBridgeWebSearch=Web search
+AIBridgeMaxOutput=Max output
+AIBridgeEditingBelow=Edit the capabilities in the form below
+AIBridgeEditCaps=Capabilities of %s
+AIBridgeNoModels=No models yet: press "Re-synchronize models" or reconnect the key
+AIBridgeShowHiddenModels=Show %s hidden models (embeddings, tts, ...)
+AIBridgeSystemMessage=System message
+AIBridgePrompt=Prompt
+AIBridgeRunTest=Send
+AIBridgeResult=Result
+AIBridgeUsableOnly=usable models only
+AIBridgeConsumer=Consumer module
+AIBridgeTokens=Tokens
