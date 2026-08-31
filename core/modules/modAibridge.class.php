@@ -81,9 +81,9 @@ class modAibridge extends DolibarrModules
 		$this->need_dolibarr_version = array(15, 0, -2);	// Minimum version of Dolibarr required by module
 		$this->langfiles = array('aibridge@aibridge');
 
-		// Constants (name, value, type, visible, note)
+		// Constants. Format (since Dolibarr 15): [0]=name, [1]=type, [2]=value, [3]=note, [4]=visible, [5]=entity, [6]=deleteonunactive
 		$this->const = array(
-			0 => array('AIBRIDGE_CALLS_RETENTION_DAYS', '14', 'chaine', 0, 'Days of retention of AI-Bridge calls log'),
+			0 => array('AIBRIDGE_CALLS_RETENTION_DAYS', 'chaine', '14', 'Days of retention of AI-Bridge calls log', 0),
 		);
 
 		// Array to add new pages in new tabs
