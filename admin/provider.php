@@ -29,6 +29,7 @@ if (!$res && file_exists(__DIR__.'/../../main.inc.php')) $res = @include __DIR__
 if (!$res) die('Include of main fails');
 
 require_once DOL_DOCUMENT_ROOT.'/core/lib/admin.lib.php';
+require_once DOL_DOCUMENT_ROOT.'/core/class/html.form.class.php';
 dol_include_once('/aibridge/lib/aibridge.lib.php');
 dol_include_once('/aibridge/lib/aibridge_admin.lib.php');
 
@@ -40,6 +41,9 @@ $langs->load('admin');
 
 $id = (int) GETPOST('id', 'int');
 $action = GETPOST('action', 'aZ09');
+$confirm = GETPOST('confirm', 'alpha');
+
+$form = new Form($db);
 
 $prov = null;
 foreach (aibridge_get_providers($db) as $p) if ($p['rowid'] == $id) $prov = $p;
@@ -108,6 +112,16 @@ if ($prov && $action == 'setactive') {
 	$action = '';
 }
 
+if ($prov && $action == 'delete' && $confirm == 'yes') {
+	if (aibridge_delete_provider($db, $id)) {
+		setEventMessages($langs->trans('RecordDeleted'), null, 'mesgs');
+		header('Location: '.dol_buildpath('/aibridge/admin/config.php', 1));
+		exit;
+	}
+	setEventMessages($langs->trans('AIBridgeErrDeleting'), null, 'errors');
+	$action = '';
+}
+
 if ($prov && $action == 'savelogo') {
 	$bytes = '';
 	if (!empty($_FILES['logo']['tmp_name']) && $_FILES['logo']['error'] == 0) {
@@ -159,8 +173,9 @@ $help_url = '';
 $title = $langs->trans('Module570019Name').' - '.($prov ? $prov['label'] : '');
 llxHeader('', $title, $help_url);
 
+$linkback = '<a href="'.dol_buildpath('/aibridge/admin/config.php', 1).'">'.$langs->trans('BackToList').'</a>';
 $head = aibridge_admin_prepare_head();
-print dol_get_fiche_head($head, 'providers', $title, -1, 'aibridge@aibridge');
+print dol_get_fiche_head($head, 'providers', $title, -1, 'aibridge@aibridge', 0, $linkback);
 
 if (!$prov) {
 	print '<div class="error">'.$langs->trans('ErrorRecordNotFound').'</div>';
@@ -207,10 +222,11 @@ print '</div><br>';
 print '<div class="tabsAction">';
 print '<a class="butAction" href="'.$_SERVER['PHP_SELF'].'?id='.$id.'&action=resync&token='.newToken().'">'.$langs->trans('AIBridgeResyncModels').'</a>';
 if ($prov['active']) {
-	print '<a class="butActionDelete" href="'.$_SERVER['PHP_SELF'].'?id='.$id.'&action=setactive&value=0&token='.newToken().'">'.$langs->trans('Disable').'</a>';
+	print '<a class="butAction" href="'.$_SERVER['PHP_SELF'].'?id='.$id.'&action=setactive&value=0&token='.newToken().'">'.$langs->trans('Disable').'</a>';
 } else {
 	print '<a class="butAction" href="'.$_SERVER['PHP_SELF'].'?id='.$id.'&action=setactive&value=1&token='.newToken().'">'.$langs->trans('Activate').'</a>';
 }
+print '<a class="butActionDelete" href="'.$_SERVER['PHP_SELF'].'?id='.$id.'&action=delete&token='.newToken().'">'.$langs->trans('Delete').'</a>';
 print '</div><br>';
 
 // == change key form
@@ -360,6 +376,11 @@ if (is_array($edit_model)) {
 }
 
 print dol_get_fiche_end();
+
+// delete confirmation
+if ($action == 'delete' && $confirm != 'yes') {
+	print $form->formconfirm($_SERVER['PHP_SELF'].'?id='.$id, $langs->trans('Delete'), $langs->trans('AIBridgeConfirmDeleteProvider'), 'delete', '', 0, 1);
+}
 
 llxFooter();
 $db->close();

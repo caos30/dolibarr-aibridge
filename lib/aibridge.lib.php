@@ -157,14 +157,16 @@ function aibridge_upsert_provider($db, $code, $key, $custom = array())
 	if ($code == '') return -1;
 
 	$preset = aibridge_preset($code);
-	$label		= !empty($custom['label']) ? $custom['label'] : ($preset ? $preset['label'] : $code);
-	$protocol	= !empty($custom['protocol']) ? $custom['protocol'] : ($preset ? $preset['protocol'] : 'openai_compatible');
-	$base_url	= !empty($custom['base_url']) ? trim($custom['base_url']) : ($preset ? $preset['base_url'] : '');
-	$url_get_key= !empty($custom['url_get_key']) ? $custom['url_get_key'] : ($preset ? $preset['url_get_key'] : '');
+	$existing = aibridge_get_provider($db, $code);
+
+	// field precedence: explicit custom data > preset > existing row (rekey of a
+	// custom provider must NOT reset its data) > sane defaults
+	$label		= !empty($custom['label']) ? $custom['label'] : ($preset ? $preset['label'] : ($existing ? $existing['label'] : $code));
+	$protocol	= !empty($custom['protocol']) ? $custom['protocol'] : ($preset ? $preset['protocol'] : ($existing ? $existing['protocol'] : 'openai_compatible'));
+	$base_url	= !empty($custom['base_url']) ? trim($custom['base_url']) : ($preset ? $preset['base_url'] : ($existing ? $existing['base_url'] : ''));
+	$url_get_key= !empty($custom['url_get_key']) ? $custom['url_get_key'] : ($preset ? $preset['url_get_key'] : ($existing ? $existing['url_get_key'] : ''));
 	$is_preset	= $preset ? 1 : (empty($custom) ? 1 : 0);
 	$def_model	= $preset && !empty($preset['def_model']) ? $preset['def_model'] : '';
-
-	$existing = aibridge_get_provider($db, $code);
 
 	// Save the API key first (encrypted by core because the const name ends with _KEY)
 	if ($key !== '' && aibridge_set_provider_key($db, $code, $key) < 0) {

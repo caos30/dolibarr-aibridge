@@ -105,4 +105,10 @@ Semver SOLO sobre la fachada. El resto `@internal`. El fallo devuelto es array('
   Acción), engrane sin texto en Acción, presets en UNA sola tabla (fila por proveedor:
   proveedor / clave / obtener clave (icono globe, target=_blank) / conectar) con handler
   unificado (`connect[CODE]` + `api_key[CODE]` en un único form; custom sigue por `code=custom`).
+  2ª ronda UX (mismo día): papelera fuera del listado (Eliminar con formconfirm en provider.php,
+  redirige a config), columna "Modelos activos" con usable/total ("5 / 126"), presets ordenados
+  alfabéticamente y OCULTANDO los ya conectados (la tabla de conectados es el único lugar de
+  gestión; cambiar clave = ficha provider.php), plugin_falai fuera del SELECT de protocolo
+  custom, enlace "Volver al listado" (linkback en dol_get_fiche_head) y FIX latente: rekey de un
+  proveedor custom ya no resetea label/protocol/base_url (precedencia custom > preset > row > default).
   Pendiente: checklist de navegador.

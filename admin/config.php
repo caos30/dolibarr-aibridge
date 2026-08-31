@@ -29,7 +29,6 @@ if (!$res && file_exists(__DIR__.'/../../main.inc.php')) $res = @include __DIR__
 if (!$res) die('Include of main fails');
 
 require_once DOL_DOCUMENT_ROOT.'/core/lib/admin.lib.php';
-require_once DOL_DOCUMENT_ROOT.'/core/class/html.form.class.php';
 dol_include_once('/aibridge/lib/aibridge.lib.php');
 dol_include_once('/aibridge/lib/aibridge_admin.lib.php');
 
@@ -40,9 +39,6 @@ $langs->load('aibridge@aibridge');
 $langs->load('admin');
 
 $action = GETPOST('action', 'aZ09');
-$confirm = GETPOST('confirm', 'alpha');
-
-$form = new Form($db);
 
 
 /*
@@ -67,7 +63,7 @@ if ($action == 'connect') {
 			$custom['label'] = GETPOST('label', 'nohtml');
 			$custom['protocol'] = GETPOST('protocol', 'aZ09');
 			$custom['base_url'] = GETPOST('base_url', 'nohtml');
-			if ($custom['label'] === '' || !in_array($custom['protocol'], array('openai_compatible', 'anthropic_compatible', 'plugin_falai'))
+			if ($custom['label'] === '' || !in_array($custom['protocol'], array('openai_compatible', 'anthropic_compatible'))
 				|| !preg_match('/^https?:\/\//i', $custom['base_url'])) {
 				setEventMessages($langs->trans('AIBridgeErrCustomFields'), null, 'errors');
 				$code = '';
@@ -131,18 +127,6 @@ if ($action == 'setactive' && GETPOSTISSET('id')) {
 	$action = '';
 }
 
-if ($action == 'delete' && GETPOSTISSET('id')) {
-	$id = (int) GETPOST('id', 'int');
-	if ($confirm == 'yes') {
-		if (aibridge_delete_provider($db, $id)) {
-			setEventMessages($langs->trans('RecordDeleted'), null, 'mesgs');
-		} else {
-			setEventMessages($langs->trans('AIBridgeErrDeleting'), null, 'errors');
-		}
-	}
-	$action = '';
-}
-
 
 /*
  * View
@@ -156,6 +140,9 @@ $head = aibridge_admin_prepare_head();
 print dol_get_fiche_head($head, 'providers', $title, -1, 'aibridge@aibridge');
 
 $presets = aibridge_presets();
+uasort($presets, function ($a, $b) {
+	return strcasecmp($a['label'], $b['label']);
+});
 $connected = aibridge_get_providers($db);
 $connected_codes = array();
 foreach ($connected as $c) $connected_codes[$c['code']] = $c;
@@ -171,7 +158,7 @@ if (!count($connected)) {
 	print '<tr class="liste_titre">';
 	print '<th>'.$langs->trans('Provider').'</th>';
 	print '<th>'.$langs->trans('Protocol').'</th>';
-	print '<th class="center">'.$langs->trans('AIBridgeModels').'</th>';
+	print '<th class="center">'.$langs->trans('AIBridgeActiveModels').'</th>';
 	print '<th>'.$langs->trans('AIBridgeDefaultModel').'</th>';
 	print '<th class="center">'.$langs->trans('Activated').'</th>';
 	print '<th class="right">'.$langs->trans('Action').'</th>';
@@ -180,13 +167,16 @@ if (!count($connected)) {
 	foreach ($connected as $p) {
 		$preset = aibridge_preset($p['code']);
 		$icon = !empty($preset['icon']) ? $preset['icon'] : 'fa-plug';
-		$n_models = count(aibridge_get_models($db, $p['rowid']));
 		$logo = aibridge_get_provider_logo($db, $p['code']);
+		$models = aibridge_get_models($db, $p['rowid']);
+		$n_models = count($models);
+		$n_usable = 0;
+		foreach ($models as $m) if ($m['usable']) $n_usable++;
 
 		print '<tr class="oddeven">';
 		print '<td>'.($logo ? '<img src="'.$logo['datauri'].'" alt="" style="height:1.5em;width:1.5em;object-fit:contain;vertical-align:middle;">' : img_picto('', $icon, 'class="pictofixedwidth"')).' '.dol_escape_htmltag($p['label']).'</td>';
 		print '<td class="nowraponall">'.dol_escape_htmltag(aibridge_protocol_label($p['protocol'])).'</td>';
-		print '<td class="center">'.$n_models.'</td>';
+		print '<td class="center">'.$n_usable.' / '.$n_models.'</td>';
 		print '<td>'.dol_escape_htmltag($p['def_model']).'</td>';
 		print '<td class="center">';
 		if ($p['active']) {
@@ -197,7 +187,6 @@ if (!count($connected)) {
 		print '</td>';
 		print '<td class="right nowrap">';
 		print '<a class="pictofixedwidth" href="'.dol_buildpath('/aibridge/admin/provider.php', 1).'?id='.$p['rowid'].'" title="'.dol_escape_htmltag($langs->trans('Setup')).'">'.img_picto($langs->trans('Setup'), 'setup').'</a>';
-		print '<a class="pictofixedwidth" href="'.$_SERVER['PHP_SELF'].'?action=delete&id='.$p['rowid'].'&token='.newToken().'">'.img_picto($langs->trans('Delete'), 'delete').'</a>';
 		print '</td>';
 		print '</tr>';
 	}
@@ -221,22 +210,28 @@ print '<th class="center">'.$langs->trans('AIBridgeGetKeyCol').'</th>';
 print '<th class="right">'.$langs->trans('Action').'</th>';
 print '</tr>';
 
+$n_presets_shown = 0;
 foreach ($presets as $code => $preset) {
-	$is_connected = isset($connected_codes[$code]);
+	// already-connected presets are hidden here: the connected table above is the
+	// single place to manage them (key change lives on the provider card)
+	if (isset($connected_codes[$code])) continue;
+	$n_presets_shown++;
 	$preset_logo = aibridge_get_provider_logo($db, $code);
 
 	print '<tr class="oddeven">';
-	print '<td>'.($preset_logo ? '<img src="'.$preset_logo['datauri'].'" alt="" style="height:1.5em;width:1.5em;object-fit:contain;vertical-align:middle;"> ' : '').dol_escape_htmltag($preset['label']);
-	if ($is_connected) print ' <span class="opacitymedium">('.$langs->trans('AIBridgeAlreadyConnected').')</span>';
-	print '</td>';
+	print '<td>'.($preset_logo ? '<img src="'.$preset_logo['datauri'].'" alt="" style="height:1.5em;width:1.5em;object-fit:contain;vertical-align:middle;"> ' : '').dol_escape_htmltag($preset['label']).'</td>';
 	print '<td class="center"><input type="password" name="api_key['.$code.']" class="minwidth200" autocomplete="new-password" placeholder="sk-..."></td>';
 	print '<td class="center">';
 	if (!empty($preset['url_get_key'])) {
 		print '<a href="'.dol_escape_htmltag($preset['url_get_key']).'" target="_blank" rel="noopener noreferrer" title="'.dol_escape_htmltag($langs->trans('AIBridgeGetKey')).'">'.img_picto($langs->trans('AIBridgeGetKey'), 'globe', 'class="pictofixedwidth"').'</a>';
 	}
 	print '</td>';
-	print '<td class="right"><input type="submit" class="button small" name="connect['.$code.']"'.($is_connected ? ' onclick="return confirm(\''.dol_escape_js($langs->trans('AIBridgeConfirmOverwrite')).'\')"' : '').' value="'.dol_escape_htmltag($is_connected ? $langs->trans('AIBridgeReconnect') : $langs->trans('AIBridgeConnect')).'"></td>';
+	print '<td class="right"><input type="submit" class="button small" name="connect['.$code.']" value="'.dol_escape_htmltag($langs->trans('AIBridgeConnect')).'"></td>';
 	print '</tr>';
+}
+
+if (!$n_presets_shown) {
+	print '<tr class="oddeven"><td colspan="4"><span class="opacitymedium">'.$langs->trans('AIBridgeAllPresetsConnected').'</span></td></tr>';
 }
 
 print '</table>';
@@ -263,7 +258,6 @@ print '<tr class="oddeven"><td>'.$langs->trans('Protocol').'</td><td>';
 print '<select name="protocol" class="flat">';
 print '<option value="openai_compatible">'.dol_escape_htmltag(aibridge_protocol_label('openai_compatible')).'</option>';
 print '<option value="anthropic_compatible">'.dol_escape_htmltag(aibridge_protocol_label('anthropic_compatible')).'</option>';
-print '<option value="plugin_falai">'.dol_escape_htmltag(aibridge_protocol_label('plugin_falai')).'</option>';
 print '</select>';
 print '</td></tr>';
 print '<tr class="oddeven"><td>'.$langs->trans('AIBridgeBaseUrl').'</td><td><input type="text" name="base_url" class="minwidth500" placeholder="https://my-ollama:11434/v1"></td></tr>';
@@ -273,12 +267,6 @@ print '</table>';
 print '</form>';
 
 print dol_get_fiche_end();
-
-// delete confirmation
-if ($action == 'delete' && GETPOSTISSET('id')) {
-	$id = (int) GETPOST('id', 'int');
-	print $form->formconfirm($_SERVER['PHP_SELF'].'?id='.$id, $langs->trans('Delete'), $langs->trans('AIBridgeConfirmDeleteProvider'), 'delete', '', 0, 1);
-}
 
 llxFooter();
 $db->close();
