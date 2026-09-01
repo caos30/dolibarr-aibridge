@@ -185,7 +185,7 @@ if (!count($connected)) {
 			print '<a class="pictofixedwidth" href="'.$_SERVER['PHP_SELF'].'?action=setactive&id='.$p['rowid'].'&value=1&token='.newToken().'">'.img_picto($langs->trans('Disabled'), 'switch_off').'</a>';
 		}
 		print '</td>';
-		print '<td class="right nowrap">';
+		print '<td class="right nowrap" style="text-align:center;">';
 		print '<a class="pictofixedwidth" href="'.dol_buildpath('/aibridge/admin/provider.php', 1).'?id='.$p['rowid'].'" title="'.dol_escape_htmltag($langs->trans('Setup')).'">'.img_picto($langs->trans('Setup'), 'setup').'</a>';
 		print '</td>';
 		print '</tr>';

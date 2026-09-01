@@ -195,9 +195,9 @@ $edit_model_rowid = GETPOSTISSET('editmodel') ? (int) GETPOST('editmodel', 'int'
 
 print '<div class="div-table-responsive-no-min">';
 print '<table class="noborder centpercent">';
-print '<tr class="liste_titre"><th colspan="4">'.$prov['label'].'</th></tr>';
+print '<tr class="liste_titre"><th colspan="4">'.($logo ? '<img src="'.$logo['datauri'].'" alt="" style="height:1.5em;width:1.5em;object-fit:contain;vertical-align:middle;">' : img_picto('', $icon, 'class="pictofixedwidth"')).' &nbsp;'.$prov['label'].'</th></tr>';
 print '<tr class="oddeven">';
-print '<td class="width150">'.($logo ? '<img src="'.$logo['datauri'].'" alt="" style="height:1.5em;width:1.5em;object-fit:contain;vertical-align:middle;">' : img_picto('', $icon, 'class="pictofixedwidth"')).$langs->trans('Provider').'</td>';
+print '<td class="width150">'.$langs->trans('Provider').'</td>';
 print '<td>'.dol_escape_htmltag($prov['label']).' <span class="opacitymedium">('.$prov['code'].')</span></td>';
 print '<td class="width150">'.$langs->trans('Protocol').'</td>';
 print '<td>'.dol_escape_htmltag(aibridge_protocol_label($prov['protocol'])).'</td>';
@@ -211,7 +211,8 @@ print '</tr>';
 if (!empty($prov['url_get_key'])) {
 	print '<tr class="oddeven">';
 	print '<td>'.$langs->trans('APIKey').'</td>';
-	print '<td colspan="3"><a href="'.dol_escape_htmltag($prov['url_get_key']).'" target="_blank" rel="noopener noreferrer">'.$langs->trans('AIBridgeGetKey').'</a></td>';
+	print '<td colspan="3"><a href="'.dol_escape_htmltag($prov['url_get_key']).'" target="_blank" rel="noopener noreferrer">'.$langs->trans('AIBridgeGetKey')
+		 .' &nbsp;<span class="fas fa-external-link-alt pictofixedwidth" style="text-decoration:none;"></span></a></td>';
 	print '</tr>';
 }
 print '</table>';
@@ -266,15 +267,20 @@ print '<form name="aibridge_savelogo" method="POST" action="'.$_SERVER['PHP_SELF
 print '<input type="hidden" name="token" value="'.newToken().'">';
 print '<input type="hidden" name="id" value="'.$id.'">';
 print '<input type="hidden" name="action" value="savelogo">';
+print '<span class="opacitymedium">'.$langs->trans('AIBridgeLogoHelp', round(aibridge_logo_max_bytes() / 1024)).'</span><br />';
 print '<input type="file" name="logo" accept=".png,.svg,image/png,image/svg+xml"> ';
-print '<span class="opacitymedium">'.$langs->trans('AIBridgeLogoHelp', round(aibridge_logo_max_bytes() / 1024)).'</span> ';
 print '<input type="submit" class="button" value="'.$langs->trans('AIBridgeLogoUpload').'">';
 print '</form>';
-if ($logo) {
-	print ' <a class="butActionDelete small" style="margin-top:4px" href="'.$_SERVER['PHP_SELF'].'?id='.$id.'&action=clearlogo&confirm=yes&token='.newToken().'">'.$langs->trans('AIBridgeLogoClear').'</a>';
-}
 print '</td>';
 print '</tr>';
+if ($logo) {
+print '<tr class="oddeven">';
+print '	<td>'.$langs->trans('AIBridgeLogoClear').'</td>';
+print '	<td>';
+print ' <a class="butActionDelete small" style="margin-top:4px" href="'.$_SERVER['PHP_SELF'].'?id='.$id.'&action=clearlogo&confirm=yes&token='.newToken().'">'.$langs->trans('Delete').'</a>';
+print '	</td>';
+print '</tr>';
+}
 print '</table><br>';
 
 // == models table

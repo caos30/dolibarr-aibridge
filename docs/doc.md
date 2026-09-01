@@ -31,6 +31,7 @@ Posicionamiento (§19.4.5 de assistants/doc.md): sin compat con el AI nativo v24
 | D9 | doc ancla bifurcado: este fichero. assistants/doc.md queda como historia+roadmap de assistants |
 | D10 | heurística mínima de capabilities por nombre + override manual en admin |
 | D11 | logos de proveedor en DB (`logo_format` + `logo` base64, no paths ni BLOB crudo): transporte directo para el futuro updater remoto de presets, render por `<img src="data:...">` (SVG no ejecuta script en contexto img), seed en `img/providers/` poblado al activar (DB = fuente de verdad), upload/clear manual en provider.php, máx 100 KB con sniffing (rechaza `<script`/`javascript:`/`<?php` en SVG) |
+| D12 | **fachada de VERBOS (tareas), no de modelos**: los consumidores piden chat()/embed()/image() y aibridge enruta vía `type` (columna de llx_aibridge_models) + protocolo del conector. El type de cada modelo viene de preset > heurística de nombre > override manual (caps_source) porque /models NO expone metadata de capacidades. Tareas con misma forma I/O que chat (OCR, clasificación, extracción...) SON chat(), no verbos nuevos. Verbo nuevo = 1 método fachada + 1 por conector + 1 type + heurística; modelos sin verbo quedan inertes (other, usable=0/visible=0) hasta que exista. Realtime/websocket = familia de conector distinta, fuera por ahora |
 
 Regla de oro añadida en implementación: si `/models` responde 401/403 NO se cae al catálogo
 fallback (la validación de la key es la garantía del guardado). Fallback solo para 404/5xx/red.
