@@ -790,16 +790,18 @@ function aibridge_log_call_end($db, $rowid, $ts1, $response, $in_tokens = 0, $ou
 }
 
 /**
- * Delete telemetry rows older than the retention constant (current entity only)
+ * Delete telemetry rows older than the retention horizon (current entity only).
+ * With no explicit $days, uses the AIBRIDGE_CALLS_RETENTION_DAYS const (0 = keep forever).
  *
  * @param	DoliDB	$db		Database handler
+ * @param	int		$days	Explicit retention horizon in days (0 = use the const)
  * @return	int					Number of deleted rows (-1 on error)
  */
-function aibridge_clean_old_calls($db)
+function aibridge_clean_old_calls($db, $days = 0)
 {
 	global $conf;
 
-	$days = (int) (isset($conf->global->AIBRIDGE_CALLS_RETENTION_DAYS) ? $conf->global->AIBRIDGE_CALLS_RETENTION_DAYS : 14);
+	if (empty($days)) $days = (int) (isset($conf->global->AIBRIDGE_CALLS_RETENTION_DAYS) ? $conf->global->AIBRIDGE_CALLS_RETENTION_DAYS : 14);
 	if ($days <= 0) return 0;
 
 	// count first: affected_rows needs the driver-specific resultset, keep it portable

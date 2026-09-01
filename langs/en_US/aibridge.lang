@@ -78,6 +78,17 @@ AIBridgeResult=Result
 AIBridgeUsableOnly=usable models only
 AIBridgeConsumer=Consumer module
 AIBridgeTokens=Tokens
+AIBridgePurgeOldCalls=Purge older records
+AIBridgeKeepPeriod=Keep
+AIBridgeKeepWeek=last week
+AIBridgeKeepMonth=last month
+AIBridgeKeep3Months=last 3 months
+AIBridgeKeep6Months=last 6 months
+AIBridgeKeep12Months=last 12 months
+AIBridgeCurrentRetention=Current automatic retention: %s days
+AIBridgePurged=%s records deleted (retention: %s days)
+AIBridgeConfirmPurge=Records older than the chosen period will be permanently deleted and the automatic retention will be set to that period. Continue?
+AIBridgeErrKeepPeriod=Invalid retention period
 
 AIBridgeLogo=Provider logo
 AIBridgeCurrentLogo=Current logo

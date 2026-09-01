@@ -117,4 +117,8 @@ Semver SOLO sobre la fachada. El resto `@internal`. El fallo devuelto es array('
   FIX etiquetas: clave core `Model` (= "Plantilla documento" en es, contexto plantillas ODT) sustituida
   por `AIBridgeModel` en tester/calls/provider (la sobrescritura de claves core desde el módulo no es
   fiable); añadidas traducciones ausentes AIBridgeMaxTokens y AIBridgeTemperature (es/en).
+  4ª ronda (mismo día): calls.php con "Vaciar registros más antiguos" (select conservar 7/30/90/180/365
+  días + confirm JS). DECISIÓN IMPLÍCITA: el select TAMBIÉN fija AIBRIDGE_CALLS_RETENTION_DAYS (la
+  retención del autoclean por carga deja de ser un parámetro escondido; si fuera one-shot puro, con
+  const 14d las opciones >14d serían no-ops). aibridge_clean_old_calls($db, $days=0) generalizada.
   Pendiente: checklist de navegador.

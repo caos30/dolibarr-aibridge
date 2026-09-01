@@ -37,7 +37,28 @@ if (empty($user->id) || empty($user->admin)) accessforbidden();
 
 $langs->load('aibridge@aibridge');
 
-// autolean old rows of this entity (same convention as assistants)
+$action = GETPOST('action', 'aZ09');
+
+/*
+ * Actions
+ */
+
+// purge calls older than the selected period; the selection also becomes the
+// automatic retention horizon (AIBRIDGE_CALLS_RETENTION_DAYS), so the manual
+// action and the on-load autoclean always mean the same thing
+if ($action == 'purge') {
+	$keep = (int) GETPOST('keep_days', 'int');
+	if (!in_array($keep, array(7, 30, 90, 180, 365))) {
+		setEventMessages($langs->trans('AIBridgeErrKeepPeriod'), null, 'errors');
+	} else {
+		dolibarr_set_const($db, 'AIBRIDGE_CALLS_RETENTION_DAYS', (string) $keep, 'chaine', 0, 'Days of retention of AI-Bridge calls log', $conf->entity);
+		$n = aibridge_clean_old_calls($db, $keep);
+		setEventMessages($langs->trans('AIBridgePurged', max(0, $n), $keep), null, 'mesgs');
+	}
+	$action = '';
+}
+
+// autoclean old rows of this entity (same convention as assistants)
 $deleted = aibridge_clean_old_calls($db);
 
 $f_provider = GETPOST('f_provider', 'aZ09');
@@ -72,6 +93,31 @@ print ' &nbsp; <input type="submit" class="button smallpaddingimp" value="'.$lan
 print '</td>';
 print '</tr>';
 print '</table>';
+print '</form><br>';
+
+// == purge old records (also sets the automatic retention)
+
+$retention_days = (int) (isset($conf->global->AIBRIDGE_CALLS_RETENTION_DAYS) ? $conf->global->AIBRIDGE_CALLS_RETENTION_DAYS : 14);
+$keep_options = array(
+	7	=> 'AIBridgeKeepWeek',
+	30	=> 'AIBridgeKeepMonth',
+	90	=> 'AIBridgeKeep3Months',
+	180	=> 'AIBridgeKeep6Months',
+	365	=> 'AIBridgeKeep12Months',
+);
+
+print '<form name="aibridge_purge" method="POST" action="'.$_SERVER['PHP_SELF'].'">';
+print '<input type="hidden" name="token" value="'.newToken().'">';
+print '<input type="hidden" name="action" value="purge">';
+print '<div class="right">';
+print '<span class="opacitymedium">'.$langs->trans('AIBridgeCurrentRetention', $retention_days).'</span> &nbsp; ';
+print $langs->trans('AIBridgeKeepPeriod').' <select name="keep_days" class="flat">';
+foreach ($keep_options as $days => $label) {
+	print '<option value="'.$days.'"'.($retention_days == $days ? ' selected' : '').'>'.dol_escape_htmltag($langs->trans($label)).'</option>';
+}
+print '</select> &nbsp; ';
+print '<input type="submit" class="button smallpaddingimp butActionDelete" value="'.dol_escape_htmltag($langs->trans('AIBridgePurgeOldCalls')).'" onclick="return confirm(\''.dol_escape_js($langs->trans('AIBridgeConfirmPurge')).'\')">';
+print '</div>';
 print '</form><br>';
 
 // == table

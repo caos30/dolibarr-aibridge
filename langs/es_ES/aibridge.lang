@@ -78,6 +78,17 @@ AIBridgeResult=Resultado
 AIBridgeUsableOnly=solo modelos utilizables
 AIBridgeConsumer=Módulo consumidor
 AIBridgeTokens=Tokens
+AIBridgePurgeOldCalls=Vaciar registros más antiguos
+AIBridgeKeepPeriod=Conservar
+AIBridgeKeepWeek=última semana
+AIBridgeKeepMonth=último mes
+AIBridgeKeep3Months=últimos 3 meses
+AIBridgeKeep6Months=últimos 6 meses
+AIBridgeKeep12Months=últimos 12 meses
+AIBridgeCurrentRetention=Retención automática actual: %s días
+AIBridgePurged=%s registros eliminados (retención: %s días)
+AIBridgeConfirmPurge=Se eliminarán definitivamente los registros más antiguos del periodo elegido y la retención automática pasará a ese periodo. ¿Continuar?
+AIBridgeErrKeepPeriod=Periodo de conservación no válido
 
 AIBridgeLogo=Logotipo del proveedor
 AIBridgeCurrentLogo=Logotipo actual
