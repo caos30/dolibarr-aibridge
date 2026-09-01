@@ -32,6 +32,13 @@
  * if ($result['ok']) {
  *     print $result['text'];		// normalized response
  * }
+ *
+ * // pick a provider+model for a feature config (chatbot, writer...):
+ * $list = AIBridge::models('conversation');	// usable models of active providers
+ * foreach ($list['models'] as $m) {
+ *     // $m['provider'] . ' - ' . $m['model']  (def=1 marks the provider default)
+ * }
+ * $result = AIBridge::chat($m['provider'], $messages, array('model'=>$m['model'], 'consumer'=>'mymodule'));
  * \endcode
  *
  * Normalized chat response:
@@ -165,6 +172,49 @@ class AIBridge
 		if (!$conn) return array('ok'=>false, 'error'=>'AIBridge: unknown protocol "'.$prov['protocol'].'"');
 
 		return $conn->textToImage($prov, $prompt, $options);
+	}
+
+	/**
+	 * List usable models across active providers, to build pickers
+	 * ("which models can I use?"). Flat list, one entry per provider+model.
+	 *
+	 * @param	string	$type		Model type filter ('conversation', 'embeddings', 'image-gen', '' = all types)
+	 * @param	string	$provider	Optional: restrict to one provider code
+	 * @return	array				array('ok'=>bool, 'error'=>string, 'models'=>array of
+	 *								array('provider','provider_label','model','def',type,vision,reasoning,web_search,context,max_output))
+	 */
+	public static function models($type = 'conversation', $provider = '')
+	{
+		global $db;
+		if (!is_object($db)) return array('ok'=>false, 'error'=>'AIBridge: no database handler', 'models'=>array());
+
+		if ($provider !== '') {
+			$prov = self::resolveProvider($provider);
+			if (!is_array($prov)) return array('ok'=>false, 'error'=>'AIBridge: provider "'.$provider.'" not found or not active for this entity', 'models'=>array());
+			$providers = array($prov);
+		} else {
+			$providers = aibridge_get_providers($db, true);
+		}
+
+		$result = array();
+		foreach ($providers as $prov) {
+			$rows = aibridge_get_models($db, $prov['rowid'], true, $type);
+			foreach ($rows as $id => $m) {
+				$result[] = array(
+					'provider'		=> $prov['code'],
+					'provider_label'=> $prov['label'],
+					'model'			=> $id,
+					'def'			=> ($prov['def_model'] === $id),
+					'type'			=> $m['type'],
+					'vision'		=> $m['vision'],
+					'reasoning'		=> $m['reasoning'],
+					'web_search'	=> $m['web_search'],
+					'context'		=> $m['context'],
+					'max_output'	=> $m['max_output'],
+				);
+			}
+		}
+		return array('ok'=>true, 'error'=>'', 'models'=>$result);
 	}
 
 	/**

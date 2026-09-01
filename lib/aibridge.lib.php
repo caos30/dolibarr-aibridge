@@ -787,6 +787,14 @@ function aibridge_log_call_end($db, $rowid, $ts1, $response, $in_tokens = 0, $ou
 	if (!$db->query($sql)) {
 		dol_syslog('AIBridge -- aibridge_log_call_end error: '.$db->lasterror(), LOG_ERR);
 	}
+
+	// retention lottery: ~5% of completed calls also trigger the cleanup of rows
+	// older than AIBRIDGE_CALLS_RETENTION_DAYS. Amortized autocompact with no
+	// cron job and no per-call cost (opening the telemetry admin page triggers
+	// the cleanup too).
+	if (mt_rand(1, 100) <= 5) {
+		aibridge_clean_old_calls($db);
+	}
 }
 
 /**

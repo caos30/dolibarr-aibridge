@@ -72,6 +72,8 @@ manuales de modelos existentes y borra los desaparecidos (solo syncs live).
 ```php
 dol_include_once('/aibridge/class/AIBridge.class.php');
 $r = AIBridge::chat('openai', $messages, array('consumer'=>'assistants', 'model'=>'gpt-4o-mini'));
+// pickers (config de chatbot etc.): lista transversal de modelos utilizables:
+$list = AIBridge::models('conversation');	// $list['models'][] = provider/provider_label/model/def/caps
 ```
 
 Semver SOLO sobre la fachada. El resto `@internal`. El fallo devuelto es array('ok'=>false,'error'=>...) — sin excepciones (idioma Dolibarr).
@@ -120,5 +122,11 @@ Semver SOLO sobre la fachada. El resto `@internal`. El fallo devuelto es array('
   4ª ronda (mismo día): calls.php con "Vaciar registros más antiguos" (select conservar 7/30/90/180/365
   días + confirm JS). DECISIÓN IMPLÍCITA: el select TAMBIÉN fija AIBRIDGE_CALLS_RETENTION_DAYS (la
   retención del autoclean por carga deja de ser un parámetro escondido; si fuera one-shot puro, con
-  const 14d las opciones >14d serían no-ops). aibridge_clean_old_calls($db, $days=0) generalizada.
+  const 14d las opciones >14d serían no-ops).   aibridge_clean_old_calls($db, $days=0) generalizada.
+  v1.2.0 (mismo día): **AIBridge::models($type, $provider='')** en la fachada — lista transversal de
+  modelos utilizables de proveedores activos (provider+label+model+def+caps) para pickers de config
+  de módulos consumidores (caso chatbot TicketPlus); el consumidor YA podía elegir proveedor (1er arg
+  de chat) y modelo (options.model, resolución caller > def_model > primero utilizable). Y **lotería
+  de retención al 5%**: aibridge_log_call_end dispara aibridge_clean_old_calls con 5% de
+  probabilidad por llamada completada (autocompact amortizado, sin cron; pedido explícito de Sergi).
   Pendiente: checklist de navegador.
