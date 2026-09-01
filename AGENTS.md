@@ -45,6 +45,7 @@ If anything contradicts it, the doc wins (after being updated).
 | `lib/aibridge_presets.lib.php` | preset catalog (DATA: protocol, base_url, def_model...) |
 | `lib/aibridge_admin.lib.php` | admin tabs + update check (TTL 1h) |
 | `admin/{config,defaults,provider,tester,calls,changelog}.php` | admin pages |
+| `tests/` | deterministic dev tests (no deps): `lang_keys_test.php` = i18n key/placeholder consistency, works on any module |
 | `docs/doc.md` | ANCHOR doc (decisions, state, session log) |
 | `INTEGRATION.md` | public contract for consumer modules (AI-friendly) |
 
@@ -63,6 +64,8 @@ If anything contradicts it, the doc wins (after being updated).
 ## Verification in this environment
 
 - `php -l <file>` on everything you touch (primary check; no PHPUnit here).
+- `php tests/lang_keys_test.php` after touching any `langs/` file (i18n consistency; also
+  runnable against other modules passing their path). Run the whole `tests/` dir before commit.
 - CLI bootstrap WORKS on this VM: `require 'htdocs/master.inc.php'` connects the real DB.
   Use it for server-side smoke tests of lib logic (see docs/doc.md §7 session 3), but
   **never fire real provider API calls from tests** (they cost money). Resolution/validation

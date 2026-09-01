@@ -38,6 +38,7 @@ Posicionamiento (§19.4.5 de assistants/doc.md): sin compat con el AI nativo v24
 | D16 | **Modelos por defecto por tarea** (idea de Sergi, sesión 4): pestaña admin "Default models" donde el admin fija provider+modelo por defecto para a) texto b) imágenes c) embeddings (consts per-entity `AIBRIDGE_DEF_MODEL_{CHAT,IMAGE,EMBED}` = `provider|model`, FUERA del descriptor → sin ciclo disable/re-enable). La fachada acepta provider `''`/null: chat(''),  image('') y embed() sin provider resuelven default-setting → auto (primer proveedor activo con modelo usable del tipo; para image solo plugins, para chat nunca plugins). Nuevo método público `AIBridge::defaultModel($verb)` → `{ok,provider,model,source:setting|auto}`. Motivo: consumidores "que no se quieren preocupar" — análogo a la capa BD agnóstica MySQL/Postgres; si aibridge aspira a core, el uso más común futuro será "tradúceme esto"/"resúmeme"/"genera un icono" sin elegir proveedor |
 | D17 | **Importador de keys** de otros módulos IA de la instancia (transición suave): detecta consts ASSISTANTS_{CODE}_API_KEY, AIWRITER_{CODE}_API_KEY (autodescifradas por sufijo _KEY) y TICKETPLUS_MODULE_SETT_AI_01 (deobfuscación legacy sk-, autoinversa) cuyos presets existan y NO estén ya conectados; importa con un clic (upsert + sync + activate) y JAMÁS modifica las consts origen. UI en config.php (sección "Import API keys from other modules", un botón por fila, clave masked). Hallazgo: aiwriter.class.php:71 lee ASSISTANTS_OPENAI_API_KEY por un copy-paste (bug de aiwriter, no nuestro) |
 | D18 | **Doc 100% AI-friendly**: `INTEGRATION.md` en raíz = contrato público para consumidores (3 estilos de integración, verbos, dependencia `depends=array('modAibridge')`, importador, semver) escrito para agentes IA y humanos; y patrón nuevo: **AGENTS.md en TODOS los módulos Imasdeweb en adelante** (el de aibridge es el primero) con reglas duras, mapa, verificación y git del módulo |
+| D19 | **Directorio `tests/` por módulo** con tests deterministas SIN dependencias (no PHPUnit/DB/bootstrap, solo `php`): primero `lang_keys_test.php` — consistencia i18n: mismas claves que en_US en todos los locales, sin claves muertas/renombradas, sin duplicadas, y placeholders (%s/%d/%1$s/{n}) idénticos por clave. Origen: typo real it_IT (`AIBridgeDefSourceShowing`) detectado de chiripa en sesión 4. El script es GENÉRICO (`php tests/lang_keys_test.php [otro-módulo]`, autodescubiertos grupos *.lang): copiar el dir a otros módulos sin editar. Patrón a extender al resto de módulos Imasdeweb. Estado día 1: aibridge/assistants/aiwriter PASS; ticketplus FAIL (33 errores: `ticketplus_RS_{Solved,Open}` duplicados en TODOS los locales + 4-5 desync por locale → arreglar en su repo) |
 
 Regla de oro añadida en implementación: si `/models` responde 401/403 NO se cae al catálogo
 fallback (la validación de la key es la garantía del guardado). Fallback solo para 404/5xx/red.
@@ -66,6 +67,8 @@ aibridge/
 ├── langs/{en_US,es_ES,ca_ES,de_DE,fr_FR,it_IT,pt_PT}/aibridge.lang   # 7 idiomas
 ├── INTEGRATION.md                       # CONTRATO público para módulos consumidores (D18, AI-friendly)
 ├── AGENTS.md                            # reglas para agentes IA que trabajen ESTE módulo (D18; patrón a extender al resto de módulos)
+├── tests/lang_keys_test.php             # test determinista i18n (D19): claves/placeholders idénticos en todos los locales; sirve para cualquier módulo
+├── tests/README.md                      # cómo ejecutar + cómo reutilizar tests/ en otros módulos
 ├── ChangeLog.md                         # changelog del módulo (formato assistants; cabecera "MODULE CHANGELOG" = sanity check)
 ├── version.txt                          # versión local (fuente de $this->version en el descriptor)
 ├── providers.json                       # snapshot público del catálogo presets, para subir al repo central
@@ -176,6 +179,9 @@ Mecánica de aviso de actualización (doble superficie, lección de la sesión 3
 - [ ] Fase 2c (repo aiwriter): nacer sobre la fachada (5 providers duplicados fuera). Arreglar
       su bug: aiwriter.class.php:71 lee ASSISTANTS_OPENAI_API_KEY en vez de AIWRITER_OPENAI_API_KEY.
 - [ ] AGENTS.md en el resto de módulos Imasdeweb (patrón D18, cuando se toque cada uno).
+- [ ] tests/ (patrón D19) en el resto de módulos Imasdeweb al tocarlos; PRIMERA TAREA en
+      ticketplus: arreglar sus 33 errores i18n detectados (duplicados ticketplus_RS_* en
+      todos los locales + desync por locale) y dejar el test como guarda.
 - [ ] Fase 3: P1 tool-calling read-only sobre la fachada (en assistants).
 - [ ] ~1 año: revisitar alineación con AI nativo core v24-25 (delegar como provider).
 
@@ -241,6 +247,13 @@ Mecánica de aviso de actualización (doble superficie, lección de la sesión 3
   módulos Imasdeweb). Smoke CLI OK (providers, defaults vacíos, effective auto=deepseek,
   models 93/0/0, import detect, roundtrip set/clear; embeddings=0 correcto: hay que marcar
   usable un modelo embeddings en provider.php). Dolibarr_set_const requiere admin.lib.php →
-  require a nivel de función en aibridge_set_default (la fachada no lo carga sola). D13-D15
+  require a nivel de función en aibridge_set_default (la fachada no lo carga sola).   D13-D15
   aplazados por Sergi. PAUSA de desarrollo de aibridge acordada tras esta sesión: siguiente
   paso = integrar assistants sobre la fachada y descubrir las modificaciones a medida.
+- **2026-09-01 (sesión 5, mini)**: Sergi pide test determinista de claves de traducción tras
+  ver que el typo it_IT de sesión 4 se coló sin detección → D19: `tests/lang_keys_test.php`
+  (misma clave-set que en_US, claves extra/muertas, duplicados, placeholders printf+{n}, empty
+  como warning; agrupa *.lang por basename; referencia en_US; exit code 0/1). Autoprueba con
+  fixture trucado (4 tipos de error + 1 warning, todos cazados). Radiografía del parque:
+  aibridge PASS (121 claves × 7), assistants PASS (92 × 7), aiwriter PASS (72 × 7),
+  ticketplus FAIL (33 errores, ver §6). tests/README.md + AGENTS.md al día.
