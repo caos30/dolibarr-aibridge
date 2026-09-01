@@ -50,5 +50,33 @@ function aibridge_admin_prepare_head()
 	$head[$h][2] = 'calls';
 	$h++;
 
+	$head[$h][0] = dol_buildpath('/aibridge/admin/changelog.php', 1);
+	$head[$h][1] = $langs->trans('AIBridgeChangelog');
+	$head[$h][2] = 'changelog';
+	$h++;
+
 	return $head;
+}
+
+/**
+ * Check (once per session and version) if a newer release is published
+ * on imasdeweb.com. Uses core DolibarrModules::checkForUpdate() with
+ * the module descriptor url_last_version.
+ *
+ * @return	int		1 if an update is available, 0 if not, -1 if the remote check failed
+ */
+function aibridge_check_update()
+{
+	global $db;
+
+	$mod = 'modAibridge';
+	dol_include_once('/aibridge/core/modules/'.$mod.'.class.php');
+	$objMod = new $mod($db);
+
+	if (!isset($_SESSION[$mod.'_checkRes']) || !isset($_SESSION[$mod.'_currentVersion']) || $objMod->version != $_SESSION[$mod.'_currentVersion']) {
+		$_SESSION[$mod.'_checkRes'] = $objMod->checkForUpdate(); // asking only once per session
+		$_SESSION[$mod.'_currentVersion'] = $objMod->version; // force re-ask when a new version is installed in this same session
+	}
+
+	return (int) $_SESSION[$mod.'_checkRes'];
 }

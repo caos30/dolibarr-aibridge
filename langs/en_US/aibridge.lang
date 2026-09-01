@@ -4,9 +4,12 @@
 
 Module570019Name=AI-Bridge
 Module570019Desc=Shared AI connectivity layer for Dolibarr: providers with per-entity encrypted keys, autodetected model lists and a normalized facade (AIBridge::chat/embed/image/listModels) that other modules consume
+modAibridgeNewVersionAvailable=There are updates available for this module. Visit the {1} to learn about the new features.
+modAibridgeCurrentInstalledVersion=This is your current installed version
 
 Providers=Providers
 Tester=Tester
+AIBridgeChangelog=Changelog
 APIKey=API key
 Activated=Activated
 Disabled=Disabled

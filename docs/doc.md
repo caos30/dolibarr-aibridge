@@ -55,7 +55,12 @@ aibridge/
 ├── admin/provider.php                   # detalle: usable/visible/def_model/resync/caps manual + logo upload/clear (caps_source=manual)
 ├── admin/tester.php                     # probador = consumidor mínimo de la fachada
 ├── admin/calls.php                      # telemetría entity-scoped + autoclean
-└── langs/{en_US,es_ES}/aibridge.lang
+├── admin/changelog.php                  # pestaña Changelog: ChangeLog remoto (imasdeweb.com) + fallback local, versión instalada en rojo
+├── langs/{en_US,es_ES}/aibridge.lang
+├── ChangeLog.md                         # changelog del módulo (formato assistants; cabecera "MODULE CHANGELOG" = sanity check)
+├── version.txt                          # versión local (fuente de $this->version en el descriptor)
+├── providers.json                       # snapshot público del catálogo presets, para subir al repo central
+└── scripts/build_providers_json.php     # regenera providers.json desde lib/aibridge_presets.lib.php (CLI)
 ```
 
 Convenciones: respuesta normalizada `{ok, error, text, reasoning, citations, usage:{in,out},
@@ -87,10 +92,22 @@ Semver SOLO sobre la fachada. El resto `@internal`. El fallo devuelto es array('
       `logo_format`+`logo` (base64) en llx_aibridge_providers, migración idempotente en
       init() (ALTER solo si faltan columnas), seed desde img/providers/ al activar,
       logo visible en config/provider, upload/clear en provider.php (sniff + máx 100 KB).
+- [x] v1.2.0 (misma sesión): AIBridge::models() + lotería de retención (ver log §6).
+- [x] Manejo de Changelog al estilo assistants (sesión 2026-09-01): `ChangeLog.md` en raíz,
+      pestaña admin "Changelog" (es: "Registro de cambios") que carga el remoto de
+      `https://imasdeweb.com/UserFiles/dolibarr/aibridge/ChangeLog.md` (fallback local si no
+      pasa el sanity check "MODULE CHANGELOG"), marca en rojo la versión instalada (de
+      version.txt, solo en cabeceras `##`) vía `dolMd2Html` + str_replace del arrow, y alerta
+      de actualización (helper `aibridge_check_update()` en aibridge_admin.lib.php, cache en
+      sesión, sobre `url_last_version` nuevo del descriptor + `checkForUpdate()` core) mostrada
+      en config.php y changelog.php. Además `providers.json` en raíz (snapshot del catálogo
+      presets, regenerable con `scripts/build_providers_json.php`): los 3 ficheros
+      (version.txt, ChangeLog.md, providers.json) se suben con UNA conexión FTP a imasdeweb.com.
 - [ ] **Validación en navegador de Sergi** (checklist en el mensaje de cierre de sesión).
-- [ ] v1.1: repo central de presets (catalog.json en imasdeweb.com, opt-in, diff-visible de
-      base_url para presets activos — seguridad §18.2), logos de proveedores, más idiomas,
-      publicación Dolistore (verificar antes si ya existe una capa IA de-facto third-party).
+- [ ] v1.1: repo central de presets — el `providers.json` ya existe como artefacto en raíz y en
+      imasdeweb.com; PENDIENTE el consumo remoto OPT-IN por el módulo (diff-visible de base_url
+      para presets activos — seguridad §18.2), más idiomas, publicación Dolistore (verificar
+      antes si ya existe una capa IA de-facto third-party).
 - [ ] Fase 2 (repo assistants): refactor de assistants para consumir la fachada (resuelve §11
       config caótica, §15.1 standalone-prompt, §15.2 poda, limpieza §9/§10) + migración de
       keys SETT→aibridge en init().
@@ -128,5 +145,12 @@ Semver SOLO sobre la fachada. El resto `@internal`. El fallo devuelto es array('
   de módulos consumidores (caso chatbot TicketPlus); el consumidor YA podía elegir proveedor (1er arg
   de chat) y modelo (options.model, resolución caller > def_model > primero utilizable). Y **lotería
   de retención al 5%**: aibridge_log_call_end dispara aibridge_clean_old_calls con 5% de
-  probabilidad por llamada completada (autocompact amortizado, sin cron; pedido explícito de Sergi).
-  Pendiente: checklist de navegador.
+   probabilidad por llamada completada (autocompact amortizado, sin cron; pedido explícito de Sergi).
+   Pendiente: checklist de navegador.
+- **2026-09-01 (sesión 3)**: manejo de Changelog al estilo assistants (ChangeLog.md en raíz,
+  pestaña admin con render markdown + versión instalada en rojo, check de updates remoto cacheado
+  en sesión sobre url_last_version del descriptor) + providers.json en raíz generado por
+  scripts/build_providers_json.php. Los 3 ficheros de release (version.txt, ChangeLog.md,
+  providers.json) se publican con un solo FTP a imasdeweb.com/UserFiles/dolibarr/aibridge/.
+  Sin cambios de versión (1.2.0 sin publicar en Dolistore aún); el próximo bump debe añadir su
+  entrada al ChangeLog.md y subir los 3 ficheros.

@@ -136,6 +136,14 @@ $help_url = '';
 $title = $langs->trans('Module570019Name').' - '.$langs->trans('Providers');
 llxHeader('', $title, $help_url);
 
+// = alert about updates for this module (remote check runs once per session)
+
+if (aibridge_check_update() > 0) {
+	print '<div class="warning" style="margin:1rem 0;">'.img_picto('', 'info').' '
+		.str_replace('{1}', '<a href="'.dol_buildpath('/aibridge/admin/changelog.php', 1).'"><u>'.$langs->trans('AIBridgeChangelog').'</u></a>', $langs->trans('modAibridgeNewVersionAvailable'))
+		.'</div>';
+}
+
 $head = aibridge_admin_prepare_head();
 print dol_get_fiche_head($head, 'providers', $title, -1, 'aibridge@aibridge');
 

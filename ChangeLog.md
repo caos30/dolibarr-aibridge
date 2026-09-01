@@ -1,0 +1,26 @@
+--------------------------------------
+   AI-BRIDGE MODULE CHANGELOG
+--------------------------------------
+
+## v 1.2.0 [2026-08-31]
+- Added: AIBridge::models($type, $provider='') in the facade, a cross-provider list of usable models (provider, label, model, default flag, capabilities) to feed model pickers in consumer modules' configuration (e.g. chatbot setup in TicketPlus).
+- Added: retention lottery on the API calls log: 5% chance on each completed call to purge records older than the configured retention. Amortized self-compaction with no cron needed.
+- Improved: "purge older records" on the calls page now also sets the automatic retention (7/30/90/180/365 days).
+
+## v 1.1.0 [2026-08-31]
+- Added: provider logos stored in the database (base64 + format, no file paths). Seeded from the bundled icons when the module is activated; upload/replace/remove on each provider card (PNG or script-free SVG, max 100 KB).
+- Improved: providers page UX: presets in a single table with one connect button per row, ON/OFF toggle inside the Activated column, icon-only actions, alphabetical order, already-connected presets hidden, "back to list" link.
+- Improved: tester page with dependent provider -> model selects (no page reload).
+- Fixed: rekeying a custom provider no longer resets its label, protocol or base URL.
+
+## v 1.0.0 [2026-08-31]
+- First public release.
+- Normalized @stable facade for consumer modules: AIBridge::chat(), embed(), image(), listModels(), getProviders(), getDefaultModel().
+- Providers are data, not code: preset catalog (OpenAI, Anthropic, Perplexity, DeepSeek, Mistral, fal.ai) plus Custom providers (OpenAI-compatible / Anthropic-compatible, self-hosted like Ollama, LM Studio, vLLM or OpenRouter).
+- API keys encrypted per entity (Dolibarr "_KEY" constants convention).
+- Live model list autodetection through GET {base}/models when the key is saved, with a fallback catalog only for network failures (never for authentication errors).
+- Per-protocol connectors (OpenAI, Anthropic) plus an isolated fal.ai image-generation plugin.
+- Capabilities heuristic (vision, reasoning, web search) with manual override per model.
+- Telemetry of every AI call (latency, tokens, consumer module) with automatic retention cleanup.
+- Admin area: providers, API tester, API calls log.
+- Compatible Dolibarr 15-23, PHP 7.4+.

@@ -48,6 +48,15 @@ Semver applies to the facade only; everything else is `@internal`.
 2. Enable it in *Home → Setup → Modules* (search "AI-Bridge").
 3. Open its configuration page, paste an API key for a provider (or add a Custom one), and mark the models you want.
 4. Check the **Tester** tab: it exercises the facade exactly like a consumer module.
+5. The **Changelog** tab shows what's new in the latest published release and points out your installed version.
+
+## Releases and version files
+
+Each published release is mirrored at `https://imasdeweb.com/UserFiles/dolibarr/aibridge/` with three files (a single FTP upload from the module root):
+
+- `version.txt` — version number of the last published release (used by the update check).
+- `ChangeLog.md` — its changelog, rendered by the module **Changelog** tab (local `ChangeLog.md` is the fallback when the remote is unreachable).
+- `providers.json` — public snapshot of the preset catalog (regenerate with `php scripts/build_providers_json.php` after changing `lib/aibridge_presets.lib.php`).
 
 ## License
 

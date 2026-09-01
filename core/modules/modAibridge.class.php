@@ -55,6 +55,12 @@ class modAibridge extends DolibarrModules
 		$this->editor_name = 'Imasdeweb';
 		$this->editor_url = 'https://imasdeweb.com';
 
+		// Remote files of the last PUBLISHED release, used by core
+		// DolibarrModules::checkForUpdate() and by admin/changelog.php.
+		// Mirror of the module root files (version.txt, ChangeLog.md,
+		// providers.json) uploaded via FTP after each Dolistore release.
+		$this->url_last_version = 'https://imasdeweb.com/UserFiles/dolibarr/aibridge/version.txt';
+
 		$current_version = trim(@file_get_contents(__DIR__.'/../../version.txt'));
 		$this->version = $current_version ? $current_version : '1.0.0';
 
