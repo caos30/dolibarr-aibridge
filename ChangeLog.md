@@ -6,6 +6,7 @@
 - Added: AIBridge::models($type, $provider='') in the facade, a cross-provider list of usable models (provider, label, model, default flag, capabilities) to feed model pickers in consumer modules' configuration (e.g. chatbot setup in TicketPlus).
 - Added: retention lottery on the API calls log: 5% chance on each completed call to purge records older than the configured retention. Amortized self-compaction with no cron needed.
 - Improved: "purge older records" on the calls page now also sets the automatic retention (7/30/90/180/365 days).
+- Added: new admin "Changelog" tab (always-fresh from the release server) and update-available alert on the module configuration; new Catalan, German, French, Italian and Portuguese translations (7 languages).
 
 ## v 1.1.0 [2026-08-31]
 - Added: provider logos stored in the database (base64 + format, no file paths). Seeded from the bundled icons when the module is activated; upload/replace/remove on each provider card (PNG or script-free SVG, max 100 KB).
