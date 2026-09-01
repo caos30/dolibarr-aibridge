@@ -48,7 +48,7 @@ $action = GETPOST('action', 'aZ09');
 // action and the on-load autoclean always mean the same thing
 if ($action == 'purge') {
 	$keep = (int) GETPOST('keep_days', 'int');
-	if (!in_array($keep, array(7, 30, 90, 180, 365))) {
+	if (!in_array($keep, array(7, 14, 30, 90, 180, 365))) {
 		setEventMessages($langs->trans('AIBridgeErrKeepPeriod'), null, 'errors');
 	} else {
 		dolibarr_set_const($db, 'AIBRIDGE_CALLS_RETENTION_DAYS', (string) $keep, 'chaine', 0, 'Days of retention of AI-Bridge calls log', $conf->entity);
@@ -100,6 +100,7 @@ print '</form><br>';
 $retention_days = (int) (isset($conf->global->AIBRIDGE_CALLS_RETENTION_DAYS) ? $conf->global->AIBRIDGE_CALLS_RETENTION_DAYS : 14);
 $keep_options = array(
 	7	=> 'AIBridgeKeepWeek',
+	14	=> 'AIBridgeKeep2Weeks',
 	30	=> 'AIBridgeKeepMonth',
 	90	=> 'AIBridgeKeep3Months',
 	180	=> 'AIBridgeKeep6Months',

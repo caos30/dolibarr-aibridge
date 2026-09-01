@@ -81,6 +81,7 @@ AIBridgeTokens=Tokens
 AIBridgePurgeOldCalls=Vaciar registros más antiguos
 AIBridgeKeepPeriod=Conservar
 AIBridgeKeepWeek=última semana
+AIBridgeKeep2Weeks=últimas 2 semanas
 AIBridgeKeepMonth=último mes
 AIBridgeKeep3Months=últimos 3 meses
 AIBridgeKeep6Months=últimos 6 meses

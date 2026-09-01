@@ -81,6 +81,7 @@ AIBridgeTokens=Tokens
 AIBridgePurgeOldCalls=Purge older records
 AIBridgeKeepPeriod=Keep
 AIBridgeKeepWeek=last week
+AIBridgeKeep2Weeks=last 2 weeks
 AIBridgeKeepMonth=last month
 AIBridgeKeep3Months=last 3 months
 AIBridgeKeep6Months=last 6 months
