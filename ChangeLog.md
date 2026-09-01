@@ -2,6 +2,10 @@
    AI-BRIDGE MODULE CHANGELOG
 --------------------------------------
 
+## v 1.2.2 [pendiente]
+- Fixed: provider error bodies no longer reach consumer modules HTML-escaped (`&quot;` soup in error modals). `aibridge_truncate_log()` stays telemetry-only; the error strings returned by connectors are now built by the shared `extractApiError()` helper (FastAPI `detail` arrays, flat `detail` strings — fal.ai billing/infra —, OpenAI/Anthropic `error.message`, raw-body fallback) and escaped with ENT_NOQUOTES (readable JSON, HTML-safe).
+- Improved: fal.ai billing locks (HTTP 402/403 "User is locked. Reason: TOP_UP" — undocumented by fal) now surface an actionable message pointing to https://fal.ai/dashboard/billing instead of a cryptic code.
+
 ## v 1.2.1 [2026-09-01]
 - Added: multimodal message content parts are now protocol-agnostic. Image parts are accepted in any known shape (normalized `image/source/base64`, OpenAI `image_url` array or data-URI string) and translated to the provider dialect by each connector, so consumer modules never need to know the protocol (first consumer: Assistants v23).
 - Added: `AIBridge::models()` picker entries now include `price_in` / `price_out` (best-effort catalog prices, when known).

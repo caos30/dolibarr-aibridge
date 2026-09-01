@@ -123,12 +123,12 @@ class AIBridgeConnectorOpenAI extends AIBridgeConnector
 
 		$decoded = json_decode($res['body'], true);
 		if ($res['code'] >= 400) {
-			$err = 'API error '.$res['code'].': '.(isset($decoded['error']['message']) ? $decoded['error']['message'] : aibridge_truncate_log($res['body'], 300));
+			$err = 'API error '.$res['code'].': '.$this->extractApiError($decoded, $res['body']);
 			aibridge_log_call_end($db, $call_rowid, $ts1, aibridge_truncate_log($res['body']));
 			return array('ok'=>false, 'error'=>$err, 'model'=>$model, 'provider'=>$prov['code']);
 		}
 		if (!is_array($decoded) || empty($decoded['choices'][0]['message'])) {
-			$err = 'Unexpected API response: '.aibridge_truncate_log($res['body'], 300);
+			$err = 'Unexpected API response: '.$this->bodySnippet($res['body']);
 			aibridge_log_call_end($db, $call_rowid, $ts1, aibridge_truncate_log($res['body']));
 			return array('ok'=>false, 'error'=>$err, 'model'=>$model, 'provider'=>$prov['code']);
 		}
@@ -268,7 +268,7 @@ class AIBridgeConnectorOpenAI extends AIBridgeConnector
 		$decoded = json_decode($res['body'], true);
 		if ($res['code'] >= 400 || !is_array($decoded) || empty($decoded['data'])) {
 			$err = $res['code'] >= 400
-				? 'API error '.$res['code'].': '.(isset($decoded['error']['message']) ? $decoded['error']['message'] : aibridge_truncate_log($res['body'], 300))
+				? 'API error '.$res['code'].': '.$this->extractApiError($decoded, $res['body'])
 				: 'Unexpected embeddings response';
 			aibridge_log_call_end($db, $call_rowid, $ts1, aibridge_truncate_log($res['body']));
 			return array('ok'=>false, 'error'=>$err);

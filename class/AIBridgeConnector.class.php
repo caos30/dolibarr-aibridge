@@ -123,6 +123,64 @@ abstract class AIBridgeConnector
 	}
 
 	/**
+	 * Extract a human readable message from a provider error body.
+	 * Shapes seen in the field:
+	 * - FastAPI validation (fal.ai 422, llama...): {'detail':[{loc,msg,type},...]}
+	 * - flat provider errors (fal.ai billing/infra 402/403/5xx): {'detail':'string'}
+	 * - OpenAI/Anthropic dialect: {'error':{'message':...}}
+	 * - anything else: raw body, truncated (this string goes to consumers/UI, so it is
+	 *   escaped for HTML safety but quotes stay literal — readable JSON, no &quot; soup;
+	 *   telemetry does its own full escaping via aibridge_truncate_log)
+	 *
+	 * @param	mixed	$decoded	json_decode'd response body (or null)
+	 * @param	string	$body		Raw response body
+	 * @return	string
+	 */
+	protected function extractApiError($decoded, $body)
+	{
+		if (is_array($decoded) && isset($decoded['detail'])) {
+			if (is_array($decoded['detail'])) {
+				$msgs = array();
+				foreach ($decoded['detail'] as $d) {
+					if (is_array($d) && isset($d['msg'])) $msgs[] = (string) $d['msg'];
+					elseif (is_string($d)) $msgs[] = $d;
+				}
+				if (count($msgs)) return $this->safeText(implode('; ', $msgs));
+			} elseif ((string) $decoded['detail'] !== '') {
+				return $this->safeText((string) $decoded['detail']);
+			}
+		}
+		if (is_array($decoded) && isset($decoded['error']['message'])) return $this->safeText((string) $decoded['error']['message']);
+		return $this->bodySnippet($body);
+	}
+
+	/**
+	 * Raw (not html-escaped) truncated body snippet, safe for user-facing error strings.
+	 *
+	 * @param	string	$body	Raw response body
+	 * @param	int		$n		Max length
+	 * @return	string
+	 */
+	protected function bodySnippet($body, $n = 300)
+	{
+		$body = trim((string) $body);
+		$s = function_exists('mb_substr') ? mb_substr($body, 0, $n, 'UTF-8') : substr($body, 0, $n);
+		return $this->safeText($s);
+	}
+
+	/**
+	 * Escape only the HTML-dangerous chars (< > &), keeping quotes literal so JSON
+	 * snippets stay readable. Error strings end up inside consumers' HTML modals.
+	 *
+	 * @param	string	$s	Text
+	 * @return	string
+	 */
+	protected function safeText($s)
+	{
+		return htmlspecialchars((string) $s, ENT_NOQUOTES, 'UTF-8');
+	}
+
+	/**
 	 * Parse the known image content-part shapes and return the raw base64 payload.
 	 * Accepted shapes (so consumers can stay protocol-agnostic):
 	 * - normalized / anthropic: array('type'=>'image', 'source'=>array('type'=>'base64','media_type'=>..,'data'=>..))

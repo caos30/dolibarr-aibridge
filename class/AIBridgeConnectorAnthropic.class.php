@@ -122,12 +122,12 @@ class AIBridgeConnectorAnthropic extends AIBridgeConnector
 
 		$decoded = json_decode($res['body'], true);
 		if ($res['code'] >= 400) {
-			$err = 'API error '.$res['code'].': '.(isset($decoded['error']['message']) ? $decoded['error']['message'] : aibridge_truncate_log($res['body'], 300));
+			$err = 'API error '.$res['code'].': '.$this->extractApiError($decoded, $res['body']);
 			aibridge_log_call_end($db, $call_rowid, $ts1, aibridge_truncate_log($res['body']));
 			return array('ok'=>false, 'error'=>$err, 'model'=>$model, 'provider'=>$prov['code']);
 		}
 		if (!is_array($decoded) || !isset($decoded['content'])) {
-			$err = 'Unexpected API response: '.aibridge_truncate_log($res['body'], 300);
+			$err = 'Unexpected API response: '.$this->bodySnippet($res['body']);
 			aibridge_log_call_end($db, $call_rowid, $ts1, aibridge_truncate_log($res['body']));
 			return array('ok'=>false, 'error'=>$err, 'model'=>$model, 'provider'=>$prov['code']);
 		}

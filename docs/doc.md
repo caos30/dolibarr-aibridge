@@ -272,3 +272,21 @@ Mecánica de aviso de actualización (doble superficie, lección de la sesión 3
   fixture trucado (4 tipos de error + 1 warning, todos cazados). Radiografía del parque:
   aibridge PASS (121 claves × 7), assistants PASS (92 × 7), aiwriter PASS (72 × 7),
   ticketplus FAIL (33 errores, ver §6). tests/README.md + AGENTS.md al día.
+- **2026-09-01 (sesión 6, errores de fal.ai legibles)**: reporte de Sergi: imagen con
+  `falai/flux-schnell` → modal "Modelo IA"/"Error:" en blanco. Diagnóstico con telemetría
+  real (llx_aibridge_calls #15/#16 + dolibarr.log): fal.ai respondió 403
+  `{"detail":"User is locked. Reason: TOP_UP."}` = cuenta bloqueada por falta de créditos;
+  la llamada era VÁLIDA (verificado contra docs oficiales fal.ai vía searcher: `fal.run`
+  síncrono vigente, id `fal-ai/flux/schnell` correcto — el formato `flux-schnell` es de
+  Replicate —, `image_size` string-enum válido, `Authorization: Key` vigente, steps 1-12,
+  presets de §2 al día; el 403-TOP_UP ni siquiera está en su lista de errores documentada).
+  Fixes (D20 de facto): (1) clase base `AIBridgeConnector` gana `extractApiError()`
+  (cubre `detail` string —billing/infra fal—, `detail` array FastAPI 422 —une msgs—,
+  `error.message` openai/anthropic y body crudo truncado como fallback), `bodySnippet()` y
+  `safeText()` (htmlspecialchars ENT_NOQUOTES: escapa <>& sin tocar comillas → JSON
+  legible, sin soup `&quot;`); (2) los 3 conectores dejan de devolver bodies escapados
+  (`aibridge_truncate_log` era para telemetría y se colaba en errores de cara al
+  consumidor); (3) el plugin falai antepone pista accionable al 402/403 de billing
+  ("fal.ai account blocked (no credits): top up at https://fal.ai/dashboard/billing").
+  Smoke CLI con el body real de hoy + lang_keys_test PASS. Sin cambios de fachada ni de
+  descriptor (sin ciclo re-enable). Pendiente de Sergi: recargar créditos en fal.ai.

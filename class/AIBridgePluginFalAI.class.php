@@ -120,13 +120,19 @@ class AIBridgePluginFalAI extends AIBridgeConnector
 
 		$decoded = json_decode($res['body'], true);
 		if ($res['code'] >= 400) {
-			$err = isset($decoded['detail'][0]['msg']) ? $decoded['detail'][0]['msg'] : (isset($decoded['error']['message']) ? $decoded['error']['message'] : aibridge_truncate_log($res['body'], 300));
+			$err = $this->extractApiError($decoded, $res['body']);
 			aibridge_log_call_end($db, $call_rowid, $ts1, aibridge_truncate_log($res['body']));
+			// fal.ai locks accounts with a non-positive prepaid balance (403 "User is
+			// locked. Reason: TOP_UP."). This billing error is NOT in fal's documented
+			// error list, so surface it with the fix the user can act on.
+			if (($res['code'] == 402 || $res['code'] == 403) && preg_match('/TOP_UP|locked|credit|billing|quota/i', $err)) {
+				$err = 'fal.ai account blocked (no credits): top up at https://fal.ai/dashboard/billing ['.$err.']';
+			}
 			return array('ok'=>false, 'error'=>'API error '.$res['code'].': '.$err);
 		}
 		if (!is_array($decoded) || empty($decoded['images'][0])) {
 			aibridge_log_call_end($db, $call_rowid, $ts1, aibridge_truncate_log($res['body']));
-			return array('ok'=>false, 'error'=>'Unexpected API response: '.aibridge_truncate_log($res['body'], 300));
+			return array('ok'=>false, 'error'=>'Unexpected API response: '.$this->bodySnippet($res['body']));
 		}
 
 		$img = $decoded['images'][0];
