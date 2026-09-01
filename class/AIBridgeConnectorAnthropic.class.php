@@ -64,7 +64,13 @@ class AIBridgeConnectorAnthropic extends AIBridgeConnector
 				}
 				if (is_array($content)) {
 					foreach ($content as $i => $part) {
-						if (isset($part['text'])) $content[$i]['text'] = $this->cleanText($part['text'], $clean);
+						if (isset($part['text'])) {
+							// text part: clean
+							$content[$i]['text'] = $this->cleanText($part['text'], $clean);
+						} elseif (($img = $this->parseImagePart($part)) !== null) {
+							// image part (any known shape): rewrite in the anthropic dialect
+							$content[$i] = array('type'=>'image', 'source'=>array('type'=>'base64', 'media_type'=>$img['media_type'], 'data'=>$img['data']));
+						}
 					}
 				} else {
 					$content = $this->cleanText($content, $clean);

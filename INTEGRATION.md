@@ -64,7 +64,20 @@ conversation-shaped task.
 
 - `$provider`: provider code (`'openai'`, `'deepseek'`, `'mistral'`, `'anthropic'`,
   `'perplexity'`, custom codes...) or `''` for the default (section 3)
-- `$messages`: `array(array('role'=>'system'|'user'|'assistant', 'content'=>string))`
+- `$messages`: `array(array('role'=>'system'|'user'|'assistant', 'content'=>string|array of content parts))`
+
+Multimodal (vision): `content` may be an array of parts. Text parts are
+`array('type'=>'text', 'text'=>...)`. Image parts are accepted in any known shape
+and translated to the provider dialect by the connector, so your module never
+needs to know the protocol. Recommended normalized shape (works everywhere):
+
+```php
+array('role'=>'user', 'content'=>array(
+    array('type'=>'image', 'source'=>array('type'=>'base64', 'media_type'=>'image/jpeg', 'data'=>$base64)),
+    array('type'=>'text', 'text'=>'What is in this picture?'),
+))
+```
+
 - `$options`: `model`, `system`, `max_tokens`, `temperature`, `top_p`, `tools`, `tool_choice`,
   `consumer` (telemetry tag, USE YOUR MODULE NAME), `timeout` (seconds), `clean_html_tags`
 

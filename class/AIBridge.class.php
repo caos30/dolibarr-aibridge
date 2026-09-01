@@ -23,6 +23,8 @@
  * Consumer modules (assistants, ticketplus, ai-writer, your module...) should
  * ONLY rely on this class. Everything else in the module is @internal.
  *
+ * Including this file is enough: it pulls its own lib dependencies.
+ *
  * Usage:
  * \code
  * dol_include_once('/aibridge/class/AIBridge.class.php');
@@ -58,6 +60,9 @@
  *   'raw' => array,							// decoded provider response, debug
  * )
  */
+
+dol_include_once('/aibridge/lib/aibridge.lib.php');
+
 class AIBridge
 {
 /**
@@ -241,6 +246,8 @@ class AIBridge
 					'web_search'	=> $m['web_search'],
 					'context'		=> $m['context'],
 					'max_output'	=> $m['max_output'],
+					'price_in'		=> $m['price_in'],
+					'price_out'		=> $m['price_out'],
 				);
 			}
 		}

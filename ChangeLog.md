@@ -2,6 +2,10 @@
    AI-BRIDGE MODULE CHANGELOG
 --------------------------------------
 
+## v 1.2.1 [2026-09-01]
+- Added: multimodal message content parts are now protocol-agnostic. Image parts are accepted in any known shape (normalized `image/source/base64`, OpenAI `image_url` array or data-URI string) and translated to the provider dialect by each connector, so consumer modules never need to know the protocol (first consumer: Assistants v23).
+- Added: `AIBridge::models()` picker entries now include `price_in` / `price_out` (best-effort catalog prices, when known).
+
 ## v 1.2.0 [2026-08-31]
 - Added: AIBridge::models($type, $provider='') in the facade, a cross-provider list of usable models (provider, label, model, default flag, capabilities) to feed model pickers in consumer modules' configuration (e.g. chatbot setup in TicketPlus).
 - Added: retention lottery on the API calls log: 5% chance on each completed call to purge records older than the configured retention. Amortized self-compaction with no cron needed.

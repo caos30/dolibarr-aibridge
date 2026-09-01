@@ -1,7 +1,7 @@
 {
     "catalog": "aibridge-providers",
     "module_id": 570019,
-    "version": "1.2.0",
+    "version": "1.2.1",
     "updated": "2026-09-01",
     "providers": {
         "openai": {

@@ -162,6 +162,10 @@ Mecánica de aviso de actualización (doble superficie, lección de la sesión 3
       en pausa) y ticketplus (chat + embed EN LOTE para RAG — embed acepta array; cosine local
       del consumidor). AI Writer copiado a dolibarr23: solo chat, 5 providers propios duplicados,
       keys AIWRITER_*_API_KEY; refs de migración en §8/§9 de este log.
+- [x] Sesión 5 (2026-09-01): soporte multimodal agnóstico a protocolo en los conectores
+      (parseImagePart + traducción image/source ↔ image_url; aditivo) y price_in/price_out
+      en el picker models(). Motivado por la FASE 2 de assistants (v23.0.0 refactorizada
+      sobre la fachada: ver assistants/doc.md §21). v1.2.1.
 - [ ] Revisión visual final de v1.2.0 antes de publicar (lo de las rondas UX de la sesión 2:
       config/provider/tester/calls) y de las 5 cabeceras admin nuevas.
 - [ ] Revisión visual sesión 4: pestaña "Default models" (defaults.php) y sección "Import API

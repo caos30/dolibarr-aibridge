@@ -48,7 +48,13 @@ class AIBridgeConnectorOpenAI extends AIBridgeConnector
 				$content = isset($msg['content']) ? $msg['content'] : '';
 				if (is_array($content)) {
 					foreach ($content as $i => $part) {
-						if (isset($part['text'])) $content[$i]['text'] = $this->cleanText($part['text'], $clean_html_tags);
+						if (isset($part['text'])) {
+							// text part: clean
+							$content[$i]['text'] = $this->cleanText($part['text'], $clean_html_tags);
+						} elseif (($img = $this->parseImagePart($part)) !== null) {
+							// image part (any known shape): rewrite in the openai dialect
+							$content[$i] = array('type'=>'image_url', 'image_url'=>array('url'=>'data:'.$img['media_type'].';base64,'.$img['data']));
+						}
 					}
 				} else {
 					$content = $this->cleanText($content, $clean_html_tags);

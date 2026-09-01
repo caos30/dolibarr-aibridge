@@ -119,6 +119,36 @@ abstract class AIBridgeConnector
 	}
 
 	/**
+	 * Parse the known image content-part shapes and return the raw base64 payload.
+	 * Accepted shapes (so consumers can stay protocol-agnostic):
+	 * - normalized / anthropic: array('type'=>'image', 'source'=>array('type'=>'base64','media_type'=>..,'data'=>..))
+	 * - openai dialect (array):  array('type'=>'image_url', 'image_url'=>array('url'=>'data:mime;base64,..'))
+	 * - openai dialect (string): array('type'=>'image_url', 'image_url'=>'data:mime;base64,..')
+	 *
+	 * @param	mixed	$part	Content part
+	 * @return	array|null		array('media_type'=>string, 'data'=>string) or null when not a base64 image part
+	 */
+	protected function parseImagePart($part)
+	{
+		if (!is_array($part)) return null;
+
+		if (isset($part['type']) && $part['type'] == 'image' && isset($part['source']['data'])) {
+			$media_type = !empty($part['source']['media_type']) ? $part['source']['media_type'] : 'image/jpeg';
+			return array('media_type'=>$media_type, 'data'=>(string) $part['source']['data']);
+		}
+
+		if (isset($part['type']) && $part['type'] == 'image_url') {
+			$url = isset($part['image_url']['url']) ? $part['image_url']['url'] : (is_string($part['image_url']) ? $part['image_url'] : '');
+			if (strncmp($url, 'data:', 5) === 0 && strpos($url, 'base64,') !== false) {
+				$media_type = substr($url, 5, strpos($url, ';') - 5);
+				return array('media_type'=>$media_type, 'data'=>substr($url, strpos($url, 'base64,') + 7));
+			}
+		}
+
+		return null;
+	}
+
+	/**
 	 * Chat completion: implemented by each protocol connector.
 	 *
 	 * @param	array	$prov		Provider config: code, base_url, api_key, def_model
