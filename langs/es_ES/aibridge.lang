@@ -6,6 +6,7 @@ Module570019Name=AI-Bridge
 Module570019Desc=Capa de conectividad IA compartida para Dolibarr: proveedores con claves cifradas por entidad, listas de modelos autodetectadas y una fachada normalizada (AIBridge::chat/embed/image/listModels) que consumen otros módulos
 modAibridgeNewVersionAvailable=Existen actualizaciones para este módulo. Visite el {1} para conocer las novedades.
 modAibridgeCurrentInstalledVersion=Esta es tu versión instalada actualmente
+AIBridgeSetup=Configuración del módulo AI-Bridge
 
 Providers=Proveedores
 Tester=Probador

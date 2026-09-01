@@ -173,6 +173,11 @@ $help_url = '';
 $title = $langs->trans('Module570019Name').' - '.($prov ? $prov['label'] : '');
 llxHeader('', $title, $help_url);
 
+// = section header: module setup title + back to the modules list
+
+$moduleslinkback = '<a href="'.DOL_URL_ROOT.'/admin/modules.php">'.$langs->trans('BackToModuleList').'</a>';
+print load_fiche_titre($langs->trans('AIBridgeSetup'), $moduleslinkback, 'title_setup');
+
 $linkback = '<a href="'.dol_buildpath('/aibridge/admin/config.php', 1).'">'.$langs->trans('BackToList').'</a>';
 $head = aibridge_admin_prepare_head();
 print dol_get_fiche_head($head, 'providers', $title, -1, 'aibridge@aibridge', 0, $linkback);

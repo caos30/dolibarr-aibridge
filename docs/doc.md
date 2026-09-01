@@ -154,3 +154,11 @@ Semver SOLO sobre la fachada. El resto `@internal`. El fallo devuelto es array('
   providers.json) se publican con un solo FTP a imasdeweb.com/UserFiles/dolibarr/aibridge/.
   Sin cambios de versión (1.2.0 sin publicar en Dolistore aún); el próximo bump debe añadir su
   entrada al ChangeLog.md y subir los 3 ficheros.
+- **2026-09-01 (sesión 3, ronda 2)**: tras subir sergi los 3 ficheros a imasdeweb.com, la alerta
+  no aparecía: era la cache "una vez por sesión" heredada de assistants (su navegador ya había
+  cacheado checkRes=0 antes del upload). FIX: TTL de 1 h en aibridge_check_update() (re-checa si
+  no hay checkTime en sesión, cambió la versión local o pasó 1 h; verificado por CLI con
+  master.inc.php que la instancia YA SE SIRVE DE ESTA VM — conf.php apunta a dolibarr23.oco).
+  Añadida además la cabecera estándar de sección en las 5 páginas admin (patrón
+  assistants/ticketplus): load_fiche_titre(AIBridgeSetup, linkback→/admin/modules.php,
+  'title_setup'); provider.php conserva además su linkback de pestaña (→ config.php).

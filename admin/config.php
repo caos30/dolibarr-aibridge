@@ -136,6 +136,11 @@ $help_url = '';
 $title = $langs->trans('Module570019Name').' - '.$langs->trans('Providers');
 llxHeader('', $title, $help_url);
 
+// = section header: module setup title + back to the modules list
+
+$linkback = '<a href="'.DOL_URL_ROOT.'/admin/modules.php">'.$langs->trans('BackToModuleList').'</a>';
+print load_fiche_titre($langs->trans('AIBridgeSetup'), $linkback, 'title_setup');
+
 // = alert about updates for this module (remote check runs once per session)
 
 if (aibridge_check_update() > 0) {

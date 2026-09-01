@@ -41,6 +41,7 @@ dol_include_once('/aibridge/lib/aibridge_admin.lib.php');
 if (empty($user->id) || empty($user->admin)) accessforbidden();
 
 $langs->load('aibridge@aibridge');
+$langs->load('admin');
 
 $action = GETPOST('action', 'aZ09');
 $result = null;
@@ -85,6 +86,11 @@ if ($action == 'test') {
 $help_url = '';
 $title = $langs->trans('Module570019Name').' - '.$langs->trans('Tester');
 llxHeader('', $title, $help_url);
+
+// = section header: module setup title + back to the modules list
+
+$linkback = '<a href="'.DOL_URL_ROOT.'/admin/modules.php">'.$langs->trans('BackToModuleList').'</a>';
+print load_fiche_titre($langs->trans('AIBridgeSetup'), $linkback, 'title_setup');
 
 $head = aibridge_admin_prepare_head();
 print dol_get_fiche_head($head, 'tester', $title, -1, 'aibridge@aibridge');
