@@ -239,6 +239,288 @@ function aibridge_set_provider_def_model($db, $rowid, $model)
 	return $db->query($sql) ? true : false;
 }
 
+// == per-verb default models (consumer-agnostic routing of the facade)
+
+/**
+ * Const name holding the default "provider|model" of a facade verb
+ *
+ * @param	string	$verb	'chat', 'image' or 'embed'
+ * @return	string
+ */
+function aibridge_def_const($verb)
+{
+	$verb = strtolower(preg_replace('/[^a-z]/i', '', $verb));
+	return 'AIBRIDGE_DEF_MODEL_'.strtoupper($verb);
+}
+
+/**
+ * Model type routed by each facade verb
+ *
+ * @param	string	$verb	'chat', 'image' or 'embed'
+ * @return	string			'conversation', 'image-gen' or 'embeddings'
+ */
+function aibridge_def_type($verb)
+{
+	$types = array('chat'=>'conversation', 'image'=>'image-gen', 'embed'=>'embeddings');
+	$verb = strtolower($verb);
+	return isset($types[$verb]) ? $types[$verb] : '';
+}
+
+/**
+ * Read a plain (non encrypted) per-entity const value straight from llx_const.
+ * Bypasses $conf->global, which is not refreshed when a const is saved in the same request.
+ *
+ * @param	DoliDB	$db		Database handler
+ * @param	string	$name	Const name
+ * @return	string
+ */
+function aibridge_read_const($db, $name)
+{
+	global $conf;
+	$sql = "SELECT value FROM ".MAIN_DB_PREFIX."const"
+		." WHERE name = '".$db->escape($name)."' AND entity = ".(int) $conf->entity;
+	$resql = $db->query($sql);
+	if (!$resql) return '';
+	$obj = $db->fetch_object($resql);
+	return $obj ? (string) $obj->value : '';
+}
+
+/**
+ * Get the configured default of a verb, validated: the provider must be connected,
+ * active, with a key and the model must be usable for the verb type. Anything stale
+ * (provider disabled, model gone) returns an empty array so callers fall back to auto.
+ *
+ * @param	DoliDB	$db		Database handler
+ * @param	string	$verb	'chat', 'image' or 'embed'
+ * @return	array			array('provider'=>code, 'model'=>id) or array()
+ */
+function aibridge_get_default($db, $verb)
+{
+	$type = aibridge_def_type($verb);
+	if ($type === '') return array();
+
+	$raw = aibridge_read_const($db, aibridge_def_const($verb));
+	if ($raw === '' || strpos($raw, '|') === false) return array();
+	list($code, $model) = explode('|', $raw, 2);
+
+	$prov = aibridge_get_provider($db, $code);
+	if (!is_array($prov) || empty($prov['active'])) return array();
+	if (aibridge_get_provider_key($code) === '') return array();
+
+	$models = aibridge_get_models($db, $prov['rowid'], true, $type);
+	if (!isset($models[$model])) return array();
+
+	return array('provider'=>$code, 'model'=>$model);
+}
+
+/**
+ * Set ('provider','model') or clear ('','') the default of a verb for the current entity
+ *
+ * @param	DoliDB	$db			Database handler
+ * @param	string	$verb		'chat', 'image' or 'embed'
+ * @param	string	$provider	Provider code ('' to clear)
+ * @param	string	$model		Model id ('' to clear)
+ * @return	bool
+ */
+function aibridge_set_default($db, $verb, $provider, $model)
+{
+	global $conf;
+	require_once DOL_DOCUMENT_ROOT.'/core/lib/admin.lib.php'; // dolibarr_set_const / dolibarr_del_const live here
+
+	$name = aibridge_def_const($verb);
+	if ($provider === '' || $model === '') {
+		dolibarr_del_const($db, $name, $conf->entity);
+		return true; // not found is fine: the goal is that it is gone
+	}
+	return dolibarr_set_const($db, $name, $provider.'|'.$model, 'chaine', 0, 'AI-Bridge default model per AI task', $conf->entity) > 0;
+}
+
+/**
+ * What actually answers a facade call without explicit provider: the validated setting
+ * if present ('setting'), else the first active provider with a usable model of the
+ * verb type ('auto'). Empty array when nothing is available at all.
+ *
+ * @param	DoliDB	$db		Database handler
+ * @param	string	$verb	'chat', 'image' or 'embed'
+ * @return	array			array('provider','model','source') or array()
+ */
+function aibridge_get_effective_default($db, $verb)
+{
+	$type = aibridge_def_type($verb);
+	if ($type === '') return array();
+
+	$def = aibridge_get_default($db, $verb);
+	if (count($def)) {
+		$def['source'] = 'setting';
+		return $def;
+	}
+
+	foreach (aibridge_get_providers($db, true) as $prov) {
+		// image generation only exists on multimedia plugins; chat never runs on them
+		$is_plugin = ($prov['protocol'] == 'plugin_falai');
+		if (($verb == 'image') != $is_plugin) continue;
+		if (aibridge_get_provider_key($prov['code']) === '') continue;
+
+		$models = aibridge_get_models($db, $prov['rowid'], true, $type);
+		if (!count($models)) continue;
+
+		if (!empty($prov['def_model']) && isset($models[$prov['def_model']])) {
+			return array('provider'=>$prov['code'], 'model'=>$prov['def_model'], 'source'=>'auto');
+		}
+		$keys = array_keys($models);
+		return array('provider'=>$prov['code'], 'model'=>$keys[0], 'source'=>'auto');
+	}
+	return array();
+}
+
+// == one-click import of API keys saved by other AI modules (transition helper)
+
+/**
+ * Map of module => provider_code => const name for keys saved by other AI modules
+ * of this instance that can be imported as AI-Bridge providers.
+ *
+ * @return	array
+ */
+function aibridge_import_key_map()
+{
+	return array(
+		'assistants' => array(
+			'label' => 'Assistants',
+			'keys' => array(
+				'openai'	 => 'ASSISTANTS_OPENAI_API_KEY',
+				'anthropic'	 => 'ASSISTANTS_ANTHROPIC_API_KEY',
+				'perplexity' => 'ASSISTANTS_PERPLEXITY_API_KEY',
+				'deepseek'	 => 'ASSISTANTS_DEEPSEEK_API_KEY',
+				'mistral'	 => 'ASSISTANTS_MISTRAL_API_KEY',
+				'falai'		 => 'ASSISTANTS_FALAI_API_KEY',
+			),
+		),
+		'aiwriter' => array(
+			'label' => 'AI Writer',
+			'keys' => array(
+				'openai'	 => 'AIWRITER_OPENAI_API_KEY',
+				'anthropic'	 => 'AIWRITER_ANTHROPIC_API_KEY',
+				'perplexity' => 'AIWRITER_PERPLEXITY_API_KEY',
+				'deepseek'	 => 'AIWRITER_DEEPSEEK_API_KEY',
+				'mistral'	 => 'AIWRITER_MISTRAL_API_KEY',
+			),
+		),
+		'ticketplus' => array(
+			'label' => 'TicketPlus',
+			'keys' => array(
+				'openai' => 'TICKETPLUS_MODULE_SETT_AI_01',
+			),
+			'obfuscated' => true,
+		),
+	);
+}
+
+/**
+ * Self-inverse "obfuscation" used by legacy ticketplus/assistants installs to store
+ * keys at rest (previous era to the core auto-encryption of *_KEY constants).
+ * Applying the same transformation recovers the real key.
+ *
+ * @param	string	$key	Key as stored by the legacy module
+ * @return	string
+ */
+function aibridge_deobfuscate_legacy_key($key)
+{
+	if (substr($key, 0, 3) != 'sk-' || strlen($key) < 30) return $key;
+	$code = substr($key, 3);
+	$rcode = strrev($code);
+	return 'sk-'.substr($rcode, 24).substr($rcode, 0, 24);
+}
+
+/**
+ * Masked preview of a key for display purposes
+ *
+ * @param	string	$key	API key
+ * @return	string
+ */
+function aibridge_mask_key($key)
+{
+	$n = strlen($key);
+	if ($n <= 8) return str_repeat('*', max(4, $n));
+	return substr($key, 0, 3).'...'.substr($key, -4);
+}
+
+/**
+ * Detect importable keys: entries of other AI modules with a non-empty saved key
+ * whose provider preset exists and is not connected yet in AI-Bridge (current entity).
+ * Source constants are never modified by the import.
+ *
+ * @param	DoliDB	$db		Database handler
+ * @return	array			Rows array('module','module_label','code','masked')
+ */
+function aibridge_import_detect($db)
+{
+	$connected = array();
+	foreach (aibridge_get_providers($db) as $p) $connected[$p['code']] = true;
+
+	$rows = array();
+	foreach (aibridge_import_key_map() as $module => $mdef) {
+		foreach ($mdef['keys'] as $code => $const) {
+			if (isset($connected[$code])) continue; // already managed here: nothing to import
+			if (!aibridge_preset($code)) continue;
+			$key = aibridge_read_import_key($module, $const);
+			if ($key === '') continue;
+			if (!empty($mdef['obfuscated'])) $key = aibridge_deobfuscate_legacy_key($key);
+			$rows[] = array(
+				'module' => $module,
+				'module_label' => $mdef['label'],
+				'code' => $code,
+				'masked' => aibridge_mask_key($key),
+			);
+		}
+	}
+	return $rows;
+}
+
+/**
+ * Read (and deobfuscate when the source module needs it) an importable key of another module
+ *
+ * @param	string	$module		Module key of aibridge_import_key_map()
+ * @param	string	$const		Const name
+ * @return	string				Real API key ('' when not set)
+ */
+function aibridge_read_import_key($module, $const)
+{
+	global $conf;
+	$map = aibridge_import_key_map();
+	$key = isset($conf->global->$const) ? trim((string) $conf->global->$const) : '';
+	if ($key === '') return '';
+	if (!empty($map[$module]['obfuscated'])) $key = aibridge_deobfuscate_legacy_key($key);
+	return $key;
+}
+
+/**
+ * Import one detected key: connect the provider (upsert + model sync + activate),
+ * leaving the source module const untouched.
+ *
+ * @param	DoliDB	$db			Database handler
+ * @param	string	$module		Module key of aibridge_import_key_map()
+ * @param	string	$code		Provider code (preset key)
+ * @return	array				array('ok','error','n_models','label')
+ */
+function aibridge_import_connect($db, $module, $code)
+{
+	$map = aibridge_import_key_map();
+	if (!isset($map[$module]['keys'][$code]) || !aibridge_preset($code)) {
+		return array('ok'=>false, 'error'=>'Unknown import source', 'n_models'=>0, 'label'=>'');
+	}
+	$key = aibridge_read_import_key($module, $map[$module]['keys'][$code]);
+	if ($key === '') return array('ok'=>false, 'error'=>'Source key is empty', 'n_models'=>0, 'label'=>'');
+
+	$rowid = aibridge_upsert_provider($db, $code, $key);
+	if ($rowid <= 0) return array('ok'=>false, 'error'=>'Error saving provider', 'n_models'=>0, 'label'=>'');
+
+	$prov = aibridge_get_provider($db, $code);
+	$sync = aibridge_sync_models($db, $prov, $key);
+	if ($sync['ok']) aibridge_set_provider_active($db, $rowid, true);
+
+	return array('ok'=>$sync['ok'], 'error'=>$sync['error'], 'n_models'=>$sync['n_models'], 'label'=>$prov['label']);
+}
+
 /**
  * Max accepted size (raw bytes) of a provider logo upload/seed
  *

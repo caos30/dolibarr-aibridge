@@ -108,3 +108,23 @@ AIBridgeErrLogoSize=O ficheiro excede o tamanho máximo permitido
 AIBridgeNoLogo=Sem logótipo
 AIBridgeLogoFromDb=guardado na base de dados
 AIBridgeLogoFromSeed=logótipo de série do módulo
+
+AIBridgeDefaults=Modelos predefinidos
+AIBridgeDefTask=Tarefa de IA
+AIBridgeDefChat=Geração de texto
+AIBridgeDefImage=Geração de imagens
+AIBridgeDefEmbed=Embeddings de texto
+AIBridgeDefAuto=(automático)
+AIBridgeDefInUse=Em uso neste momento
+AIBridgeDefSourceSetting=predefinição definida aqui
+AIBridgeDefSourceAuto=primeiro fornecedor disponível
+AIBridgeDefHelp=Fornecedor e modelo predefinidos para cada tarefa de IA. Os módulos que não querem lidar com fornecedores chamam simplesmente AIBridge::chat('', ...) sem fornecedor e recebem a predefinição de cada tarefa. Com "(automático)", responde o primeiro fornecedor ativo com um modelo utilizável desse tipo.
+AIBridgeDefNoOptions=Ainda não há fornecedor ativo com modelos utilizáveis para esta tarefa
+AIBridgeDefNoneAvailable=Ainda não há nada disponível para esta tarefa
+AIBridgeErrInvalidDefault=Valor de modelo predefinido inválido
+
+AIBridgeImportTitle=Importar chaves API de outros módulos
+AIBridgeImportHelp=Ligação num clique das chaves API já guardadas por outros módulos de IA instalados aqui (Assistants, TicketPlus, AI Writer). As constantes originais desses módulos nunca são modificadas.
+AIBridgeImportModule=Módulo
+AIBridgeImportBtn=Importar chave
+AIBridgeImported=Fornecedor "%s" ligado (%s modelos) com a chave do módulo %s

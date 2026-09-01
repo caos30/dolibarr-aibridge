@@ -32,6 +32,12 @@ Posicionamiento (§19.4.5 de assistants/doc.md): sin compat con el AI nativo v24
 | D10 | heurística mínima de capabilities por nombre + override manual en admin |
 | D11 | logos de proveedor en DB (`logo_format` + `logo` base64, no paths ni BLOB crudo): transporte directo para el futuro updater remoto de presets, render por `<img src="data:...">` (SVG no ejecuta script en contexto img), seed en `img/providers/` poblado al activar (DB = fuente de verdad), upload/clear manual en provider.php, máx 100 KB con sniffing (rechaza `<script`/`javascript:`/`<?php` en SVG) |
 | D12 | **fachada de VERBOS (tareas), no de modelos**: los consumidores piden chat()/embed()/image() y aibridge enruta vía `type` (columna de llx_aibridge_models) + protocolo del conector. El type de cada modelo viene de preset > heurística de nombre > override manual (caps_source) porque /models NO expone metadata de capacidades. Tareas con misma forma I/O que chat (OCR, clasificación, extracción...) SON chat(), no verbos nuevos. Verbo nuevo = 1 método fachada + 1 por conector + 1 type + heurística; modelos sin verbo quedan inertes (other, usable=0/visible=0) hasta que exista. Realtime/websocket = familia de conector distinta, fuera por ahora |
+| D13 | (aplazado) streaming `chatStream()` — nadie lo consume hoy; añadirlo luego = minor bump |
+| D14 | (aplazado) `transcribe()`/whisper — assistants lo tiene en PAUSA; D12 deja la puerta abierta |
+| D15 | (rechazado por ahora) helper `cosine()` en fachada — matemática local de cada RAG, la fachada es conectividad |
+| D16 | **Modelos por defecto por tarea** (idea de Sergi, sesión 4): pestaña admin "Default models" donde el admin fija provider+modelo por defecto para a) texto b) imágenes c) embeddings (consts per-entity `AIBRIDGE_DEF_MODEL_{CHAT,IMAGE,EMBED}` = `provider|model`, FUERA del descriptor → sin ciclo disable/re-enable). La fachada acepta provider `''`/null: chat(''),  image('') y embed() sin provider resuelven default-setting → auto (primer proveedor activo con modelo usable del tipo; para image solo plugins, para chat nunca plugins). Nuevo método público `AIBridge::defaultModel($verb)` → `{ok,provider,model,source:setting|auto}`. Motivo: consumidores "que no se quieren preocupar" — análogo a la capa BD agnóstica MySQL/Postgres; si aibridge aspira a core, el uso más común futuro será "tradúceme esto"/"resúmeme"/"genera un icono" sin elegir proveedor |
+| D17 | **Importador de keys** de otros módulos IA de la instancia (transición suave): detecta consts ASSISTANTS_{CODE}_API_KEY, AIWRITER_{CODE}_API_KEY (autodescifradas por sufijo _KEY) y TICKETPLUS_MODULE_SETT_AI_01 (deobfuscación legacy sk-, autoinversa) cuyos presets existan y NO estén ya conectados; importa con un clic (upsert + sync + activate) y JAMÁS modifica las consts origen. UI en config.php (sección "Import API keys from other modules", un botón por fila, clave masked). Hallazgo: aiwriter.class.php:71 lee ASSISTANTS_OPENAI_API_KEY por un copy-paste (bug de aiwriter, no nuestro) |
+| D18 | **Doc 100% AI-friendly**: `INTEGRATION.md` en raíz = contrato público para consumidores (3 estilos de integración, verbos, dependencia `depends=array('modAibridge')`, importador, semver) escrito para agentes IA y humanos; y patrón nuevo: **AGENTS.md en TODOS los módulos Imasdeweb en adelante** (el de aibridge es el primero) con reglas duras, mapa, verificación y git del módulo |
 
 Regla de oro añadida en implementación: si `/models` responde 401/403 NO se cae al catálogo
 fallback (la validación de la key es la garantía del guardado). Fallback solo para 404/5xx/red.
@@ -42,21 +48,24 @@ fallback (la validación de la key es la garantía del guardado). Fallback solo 
 aibridge/
 ├── core/modules/modAibridge.class.php   # descriptor (570019, const RETENTION 14d, sin permisos/menus; url_last_version + bloque constructor que alimenta la insignia de update del listado de módulos, cache sesión TTL 1h, remove() limpia)
 ├── sql/llx_aibridge_{providers,models,calls}.sql   # entity en las 3; unique (entity,code) y (entity,fk_provider,model)
-├── class/AIBridge.class.php             # FACHADA @stable: chat(), embed(), image(), listModels(), models(), getProviders(), getDefaultModel()
+├── class/AIBridge.class.php             # FACHADA @stable: chat(), embed(), image(), listModels(), models(), getProviders(), getDefaultModel(), defaultModel(); chat/image aceptan provider '' (defaults D16)
 ├── class/AIBridgeConnector.class.php    # base abstracta: http() curl único, cleanText, looksLikeParamError, stripOptionalParams
 ├── class/AIBridgeConnectorOpenAI.class.php    # POST {base}/chat/completions + GET {base}/models + POST {base}/embeddings
 ├── class/AIBridgeConnectorAnthropic.class.php # POST {base}/v1/messages + GET {base}/v1/models (x-api-key + version)
 ├── class/AIBridgePluginFalAI.class.php  # textToImage (plugin special, steps_map local, endpoint en models.endpoint)
 ├── lib/aibridge_presets.lib.php         # CATÁLOGO presets (datos): protocol, base_url, url_get_key, icon, def_model, fallback_models
-├── lib/aibridge.lib.php                 # DAO entity-aware: providers/models CRUD, sync_models, heurística caps, telemetría, autoclean
-├── lib/aibridge_admin.lib.php           # pestañas admin (4) + aibridge_check_update($force): check remoto cacheado TTL 1h
+├── lib/aibridge.lib.php                 # DAO entity-aware: providers/models CRUD, sync_models, heurística caps, telemetría, autoclean + DEFAULTS por verbo (D16) + IMPORTADOR keys (D17)
+├── lib/aibridge_admin.lib.php           # pestañas admin (5) + aibridge_check_update($force): check remoto cacheado TTL 1h
 ├── img/providers/<code>.{svg,png}       # logos SEMILLA (assistants), se pueblan en DB al activar (DB = fuente de verdad)
-├── admin/config.php                     # conectados + presets + custom (connect valida key y sincroniza)
+├── admin/config.php                     # conectados + presets + importador de keys (D17) + custom (connect valida key y sincroniza)
+├── admin/defaults.php                   # DEFAULTS por tarea (D16): texto/imágenes/embeddings + "en uso ahora" (setting|auto)
 ├── admin/provider.php                   # detalle: usable/visible/def_model/resync/caps manual + logo upload/clear (caps_source=manual)
 ├── admin/tester.php                     # probador = consumidor mínimo de la fachada
 ├── admin/calls.php                      # telemetría entity-scoped + autoclean
 ├── admin/changelog.php                  # pestaña Changelog: SIEMPRE pregunta al remoto; fallback local; versión instalada en rojo
 ├── langs/{en_US,es_ES,ca_ES,de_DE,fr_FR,it_IT,pt_PT}/aibridge.lang   # 7 idiomas
+├── INTEGRATION.md                       # CONTRATO público para módulos consumidores (D18, AI-friendly)
+├── AGENTS.md                            # reglas para agentes IA que trabajen ESTE módulo (D18; patrón a extender al resto de módulos)
 ├── ChangeLog.md                         # changelog del módulo (formato assistants; cabecera "MODULE CHANGELOG" = sanity check)
 ├── version.txt                          # versión local (fuente de $this->version en el descriptor)
 ├── providers.json                       # snapshot público del catálogo presets, para subir al repo central
@@ -82,10 +91,20 @@ provider.php añade además su linkback de pestaña (→ config.php). Tester y c
 
 ```php
 dol_include_once('/aibridge/class/AIBridge.class.php');
+
+// ZERO-CONFIG (recomendado): el admin decide en la pestaña "Default models" (D16)
+$r = AIBridge::chat('', $messages, array('consumer'=>'assistants'));
+$def = AIBridge::defaultModel('chat');   // {ok, provider, model, source:setting|auto}
+
+// proveedor explícito (2º estilo), con modelo opcional:
 $r = AIBridge::chat('openai', $messages, array('consumer'=>'assistants', 'model'=>'gpt-4o-mini'));
+
 // pickers (config de chatbot etc.): lista transversal de modelos utilizables:
 $list = AIBridge::models('conversation');	// $list['models'][] = provider/provider_label/model/def/caps
 ```
+
+Contrato público completo (3 estilos de integración, verbos, dependencia, importador):
+**`INTEGRATION.md`** en raíz del módulo (D18) — es el doc para consumidores/terceros.
 
 Semver SOLO sobre la fachada. El resto `@internal`. El fallo devuelto es array('ok'=>false,'error'=>...) — sin excepciones (idioma Dolibarr).
 
@@ -131,13 +150,32 @@ Mecánica de aviso de actualización (doble superficie, lección de la sesión 3
       providers.json + alertas TTL 1h + insignia del listado + cabecera estándar en las 5 páginas.
       Validado: alerta y changelog por Sergi en navegador; insignia por CLI (needUpdate=true).
 - [x] 7 idiomas: en/es/ca/de/fr/it/pt (los 5 nuevos generados por Sergi, incluyen claves AIBridge*).
+- [x] Sesión 4 (2026-09-01): D16 defaults por tarea (pestaña+fachada agnóstica+defaultModel),
+      D17 importador de keys (asistentes/aiwriter/ticketplus), D18 INTEGRATION.md + AGENTS.md.
+      Verificación CLI OK (defaults, detección import, involución deobfuscate); pendiente
+      revisión visual de Sergi (pestaña Defaults + sección Importar en Proveedores).
+- [x] AUDITORÍA de consumidores (sesión 4, previa a D16): la fachada v1.2.0 ya cubría TODO el
+      uso real de assistants (chat 6 providers vía 2 protocolos+presets, image falai; transcript
+      en pausa) y ticketplus (chat + embed EN LOTE para RAG — embed acepta array; cosine local
+      del consumidor). AI Writer copiado a dolibarr23: solo chat, 5 providers propios duplicados,
+      keys AIWRITER_*_API_KEY; refs de migración en §8/§9 de este log.
 - [ ] Revisión visual final de v1.2.0 antes de publicar (lo de las rondas UX de la sesión 2:
       config/provider/tester/calls) y de las 5 cabeceras admin nuevas.
-- [ ] Publicación en Dolistore (verificar antes si ya existe una capa IA de-facto third-party).
-- [ ] Repo central de presets: consumo REMOTO opt-in de `providers.json` (diff-visible de
+- [ ] Revisión visual sesión 4: pestaña "Default models" (defaults.php) y sección "Import API
+      keys" en config.php; smoke test ya hecho por CLI (verificaciones sin llamada real a APIs).
+- [ ] Publicación en Dolistore (verificar antes si ya existe una capa AI de-facto third-party).
+      ORDEN: aibridge publicado ANTES de que assistants (público) declare depends=modAibridge.
+      Versionado/ChangeLog cuadrado al final (decisión de Sergi: ahora NO preocuparse por ello).
+- [ ] Repositorio central de presets: consumo REMOTO opt-in de `providers.json` (diff-visible de
       base_url para presets activos — seguridad §18.2 de assistants/doc.md).
 - [ ] Fase 2 (repo assistants): refactor de assistants sobre la fachada (§11 config caótica,
-      §15.1 standalone-prompt, §15.2 poda, limpieza §9/§10) + migración keys SETT→aibridge.
+      §15.1 standalone-prompt, §15.2 poda, limpieza §9/§10) + usar importador D17 para las keys.
+      PAUSA de desarrollo de aibridge acordada: integrar con assistants y ver qué pide (Sergi).
+- [ ] Fase 2b (repo ticketplus): TPLUS_AI → fachada (chat summaries/chatbot, embed lote RAG,
+      picker en bot_edit). OJO: mantener mismo modelo de embeddings o regenerar (dimensionalidad).
+- [ ] Fase 2c (repo aiwriter): nacer sobre la fachada (5 providers duplicados fuera). Arreglar
+      su bug: aiwriter.class.php:71 lee ASSISTANTS_OPENAI_API_KEY en vez de AIWRITER_OPENAI_API_KEY.
+- [ ] AGENTS.md en el resto de módulos Imasdeweb (patrón D18, cuando se toque cada uno).
 - [ ] Fase 3: P1 tool-calling read-only sobre la fachada (en assistants).
 - [ ] ~1 año: revisitar alineación con AI nativo core v24-25 (delegar como provider).
 
@@ -189,3 +227,20 @@ Mecánica de aviso de actualización (doble superficie, lección de la sesión 3
   Ronda 4 (misma sesión): Sergi genera 5 traducciones nuevas (ca/de/fr/it/pt, con las claves
   AIBridge* al día); entrada de changelog bajo v1.2.0 (sin bump); este doc reescrito (nueva §5
   workflow de releases, estado consolidado, log comprimido).
+- **2026-09-01 (sesión 4, consumer-readiness)**: arranca con AUDITORÍA de los 3 consumidores
+  (assistants/ticketplus/aiwriter) contra la fachada → conclusión: verbos completos, gaps solo
+  futuros (streaming/transcribe → D13/D14 aplazados; D15 cosine rechazado). Sergi copia aiwriter
+  a dolibarr23 (venía de dolibarr22, pendiente de revisión de compat) y da 3 encargos: (1) D16
+  defaults por tarea — pestaña defaults.php + chat('')/image('')/embed() agnósticos +
+  AIBridge::defaultModel(); consts per-entity FUERA del descriptor (sin ciclo re-enable);
+  resolución setting→auto con degradación elegante (default huérfano = auto, nunca error).
+  (2) D17 importador de keys en config.php (mapa consts de assistants/aiwriter/ticketplus,
+  deobfuscación legacy autoinversa verificada, masking, consts origen intactas; detecta 3 keys
+  de Assistants en esta instancia: anthropic/perplexity/falai — openai/deepseek/mistral ya
+  estaban conectados aquí). (3) D18 INTEGRATION.md + AGENTS.md (patrón nuevo para todos los
+  módulos Imasdeweb). Smoke CLI OK (providers, defaults vacíos, effective auto=deepseek,
+  models 93/0/0, import detect, roundtrip set/clear; embeddings=0 correcto: hay que marcar
+  usable un modelo embeddings en provider.php). Dolibarr_set_const requiere admin.lib.php →
+  require a nivel de función en aibridge_set_default (la fachada no lo carga sola). D13-D15
+  aplazados por Sergi. PAUSA de desarrollo de aibridge acordada tras esta sesión: siguiente
+  paso = integrar assistants sobre la fachada y descubrir las modificaciones a medida.

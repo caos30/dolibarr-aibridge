@@ -108,3 +108,23 @@ AIBridgeErrLogoSize=The file exceeds the maximum allowed size
 AIBridgeNoLogo=No logo
 AIBridgeLogoFromDb=stored in the database
 AIBridgeLogoFromSeed=bundled module logo
+
+AIBridgeDefaults=Default models
+AIBridgeDefTask=AI task
+AIBridgeDefChat=Text generation
+AIBridgeDefImage=Image generation
+AIBridgeDefEmbed=Text embeddings
+AIBridgeDefAuto=(automatic)
+AIBridgeDefInUse=In use right now
+AIBridgeDefSourceSetting=default set here
+AIBridgeDefSourceAuto=first provider available
+AIBridgeDefHelp=Default provider and model for each AI task. Modules that do not want to deal with providers simply call AIBridge::chat('' , ...) without provider and get the default of each task. With "(automatic)", the first active provider with a usable model of that kind answers.
+AIBridgeDefNoOptions=No active provider with usable models for this task yet
+AIBridgeDefNoneAvailable=Nothing available for this task yet
+AIBridgeErrInvalidDefault=Invalid default model value
+
+AIBridgeImportTitle=Import API keys from other modules
+AIBridgeImportHelp=One-click connection of API keys already saved by other AI modules installed here (Assistants, TicketPlus, AI Writer). The original constants of those modules are never modified.
+AIBridgeImportModule=Module
+AIBridgeImportBtn=Import key
+AIBridgeImported=Provider "%s" connected (%s models) using the key of module %s

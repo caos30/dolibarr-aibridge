@@ -108,3 +108,23 @@ AIBridgeErrLogoSize=Die Datei überschreitet die maximal zulässige Größe
 AIBridgeNoLogo=Kein Logo
 AIBridgeLogoFromDb=in der Datenbank gespeichert
 AIBridgeLogoFromSeed=mitgeliefertes Modul-Logo
+
+AIBridgeDefaults=Standardmodelle
+AIBridgeDefTask=KI-Aufgabe
+AIBridgeDefChat=Textgenerierung
+AIBridgeDefImage=Bildgenerierung
+AIBridgeDefEmbed=Text-Embeddings
+AIBridgeDefAuto=(automatisch)
+AIBridgeDefInUse=Derzeit aktiv
+AIBridgeDefSourceSetting=hier festgelegter Standard
+AIBridgeDefSourceAuto=erster verfügbarer Anbieter
+AIBridgeDefHelp=Standardanbieter und -modell für jede KI-Aufgabe. Module, die sich nicht mit Anbietern befassen wollen, rufen einfach AIBridge::chat('', ...) ohne Anbieter auf und erhalten den Standard der jeweiligen Aufgabe. Bei "(automatisch)" antwortet der erste aktive Anbieter mit einem nutzbaren Modell dieser Art.
+AIBridgeDefNoOptions=Noch kein aktiver Anbieter mit nutzbaren Modellen für diese Aufgabe
+AIBridgeDefNoneAvailable=Für diese Aufgabe noch nichts verfügbar
+AIBridgeErrInvalidDefault=Ungültiger Wert für das Standardmodell
+
+AIBridgeImportTitle=API-Schlüssel anderer Module importieren
+AIBridgeImportHelp=Verbindung von API-Schlüsseln, die bereits von anderen hier installierten KI-Modulen (Assistants, TicketPlus, AI Writer) gespeichert wurden, mit einem Klick. Die ursprünglichen Konstanten dieser Module werden nie verändert.
+AIBridgeImportModule=Modul
+AIBridgeImportBtn=Schlüssel importieren
+AIBridgeImported=Anbieter "%s" verbunden (%s Modelle) mit dem Schlüssel des Moduls %s

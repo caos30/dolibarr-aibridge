@@ -1,0 +1,191 @@
+# AI-Bridge — Integration guide for consumer modules
+
+> You are a developer (human or AI agent) integrating a Dolibarr module with AI providers.
+> This page is the complete contract. If your question is not answered here, read
+> `class/AIBridge.class.php` docblocks (source of truth) or `docs/doc.md` (design history).
+
+## 1. What AI-Bridge gives you
+
+One shared layer for AI connectivity in Dolibarr: providers/keys/models are configured ONCE by
+the admin (per entity), and your module just asks for **tasks** ("chat", "embed", "image").
+You never handle API keys, endpoints, protocols or model catalogs.
+
+- Admin UI: *Home → Setup → Modules → AI-Bridge → Configure*
+- Facade: `class/AIBridge.class.php` — the ONLY public API (**@stable**, semver)
+- Everything else in the module is `@internal` and may change without notice
+
+Requirements: Dolibarr 15–23, PHP 7.4+, module `aibridge` installed and enabled, at least one
+provider connected by the admin. Works from `htdocs/module/` or `htdocs/custom/module/`.
+
+## 2. The 3 integration styles (pick ONE)
+
+| Style | Your module says | When to use |
+|---|---|---|
+| **Zero-config (recommended default)** | "Translate/summarize/generate with whatever the admin configured" | Most consumers. No settings UI, no provider knowledge in your module |
+| Provider-agnostic picker | "Let the ADMIN choose provider+model for MY feature" | Features with per-feature model choice (chatbots, writers) |
+| Explicit provider | "Call exactly this provider" | Rare: module logic tied to one vendor capability |
+
+## 3. Zero-config usage (defaults)
+
+The admin sets a default provider+model per AI task in AI-Bridge's **"Default models"** tab
+(or leaves it automatic: first active provider with a usable model of that kind answers).
+Your module passes `''` as provider and forgets about it:
+
+```php
+dol_include_once('/aibridge/class/AIBridge.class.php');
+
+$result = AIBridge::chat('', array(
+    array('role' => 'user', 'content' => 'Summarize: '.$someText),
+), array('consumer' => 'mymodule'));
+
+if ($result['ok']) {
+    $summary = $result['text'];
+} else {
+    // graceful degradation: show/log $result['error'] and keep working without AI
+}
+```
+
+To know in advance what would answer (or if AI is available at all):
+
+```php
+$def = AIBridge::defaultModel('chat');	// also 'image', 'embed'
+// array('ok'=>true, 'provider'=>'openai', 'model'=>'gpt-4o-mini', 'source'=>'setting'|'auto')
+if (!$def['ok']) {
+    // no AI available: hide your AI features or ask the admin to connect AI-Bridge
+}
+```
+
+## 4. Verbs
+
+### 4.1 `AIBridge::chat($provider, $messages, $options)`
+
+Text generation, translation, summarization, classification, RAG answering... any
+conversation-shaped task.
+
+- `$provider`: provider code (`'openai'`, `'deepseek'`, `'mistral'`, `'anthropic'`,
+  `'perplexity'`, custom codes...) or `''` for the default (section 3)
+- `$messages`: `array(array('role'=>'system'|'user'|'assistant', 'content'=>string))`
+- `$options`: `model`, `system`, `max_tokens`, `temperature`, `top_p`, `tools`, `tool_choice`,
+  `consumer` (telemetry tag, USE YOUR MODULE NAME), `timeout` (seconds), `clean_html_tags`
+
+Returns a normalized array (NEVER throws):
+
+```php
+array(
+    'ok' => bool,            // false on any failure
+    'error' => string,       // human-readable, set only when ok == false
+    'text' => string,        // the answer
+    'reasoning' => string,   // reasoning content, when the model provides it
+    'citations' => array,    // urls/labels, when the model provides them
+    'usage' => array('in'=>int, 'out'=>int),
+    'model' => string,       // what actually answered
+    'provider' => string,
+    'ms' => int,             // wall-clock duration
+    'raw' => array,          // decoded provider response (debug; never show to users)
+);
+```
+
+### 4.2 `AIBridge::embed($input, $options)`
+
+Text embeddings (RAG/similarity). `$input`: string OR array of strings (batch).
+`$options`: `provider` (omit for default), `model`, `consumer`, `timeout`.
+
+```php
+$result = AIBridge::embed(array($chunk1, $chunk2), array('consumer' => 'mymodule'));
+if ($result['ok']) {
+    $vectors = $result['vectors'];	// array of float arrays, same order as input
+}
+```
+
+Rules of thumb:
+- Cosine similarity and chunking are YOUR module's concern (AI-Bridge is connectivity, not math).
+- Store the model id next to your vectors: vectors from different models are NOT comparable.
+- The admin must mark an embeddings model as usable on the provider card (they are hidden
+  after sync by default).
+
+### 4.3 `AIBridge::image($provider, $prompt, $options)`
+
+Image generation (fal.ai plugin). `$provider`: `'falai'` or `''` for default.
+`$options`: `model`, `aspect`, `consumer`, `timeout`.
+Returns `array('ok','url','width','height','seed','ms','raw')` — the URL is at the provider
+side; download it yourself if you need to keep the file.
+
+## 5. Pickers (per-feature model choice)
+
+```php
+$list = AIBridge::models('conversation');	// also 'image-gen', 'embeddings', '' = all
+foreach ($list['models'] as $m) {
+    // $m['provider'], $m['provider_label'], $m['model'], $m['def'],
+    // $m['type'], $m['vision'], $m['reasoning'], $m['web_search'], ...
+    // suggested value to persist in YOUR config: $m['provider'].'|'.$m['model']
+}
+```
+
+Then call explicitly: `AIBridge::chat($m['provider'], $messages, array('model' => $m['model'], 'consumer' => 'mymodule'));`
+
+Related: `AIBridge::listModels($provider)` (raw list, live or db), `AIBridge::getProviders()`,
+`AIBridge::getDefaultModel($provider)`.
+
+## 6. Declaring the dependency
+
+Descriptor (hard dependency — activation of your module is blocked until AI-Bridge is on):
+
+```php
+$this->depends = array('modAibridge');	// in your modYourModule constructor
+```
+
+Runtime soft check (compatible with Dolibarr 15+):
+
+```php
+$ai_available = false;
+if (!empty($conf->aibridge->enabled)) {
+    dol_include_once('/aibridge/class/AIBridge.class.php');
+    if (class_exists('AIBridge')) $ai_available = AIBridge::defaultModel('chat')['ok'];
+}
+if (!$ai_available) {
+    // hide/disable your AI features with a message: "requires AI-Bridge with a connected provider"
+}
+```
+
+## 7. Migration of existing installs (key importer)
+
+If your users already saved API keys in OTHER AI modules (Assistants, TicketPlus, AI Writer),
+AI-Bridge offers the admin a one-click **"Import API keys from other modules"** section
+(Providers tab). It reads those constants, connects the providers here and NEVER modifies the
+source constants. Point your users there; do not re-implement key capture in your module.
+
+## 8. Stability & compatibility contract
+
+- Semver applies ONLY to `AIBridge` public static methods. Breaking changes = major bump.
+- No exceptions: every failure is `array('ok' => false, 'error' => ...)`.
+- Every call is logged (telemetry) with your `consumer` tag; the admin sees cost/latency per
+  module in AI-Bridge → Calls. ALWAYS send the consumer tag.
+- All config is per Dolibarr entity; in multi-entity installs each entity connects its own keys.
+- No streaming (yet): calls are synchronous and return when complete.
+
+## 9. End-to-end example
+
+```php
+<?php
+// lib/mymodule_ai.lib.php — thin wrapper so your module never touches AIBridge internals
+dol_include_once('/aibridge/class/AIBridge.class.php');
+
+/**
+ * Summarize a text using the admin default model.
+ * @return	string			Summary, or '' when AI is not available
+ */
+function mymodule_summarize($text, $maxchars = 500)
+{
+    $res = AIBridge::chat('', array(
+        array('role' => 'user', 'content' => 'Summarize in one paragraph, same language as the input: '.$text),
+    ), array(
+        'consumer' => 'mymodule',
+        'max_tokens' => 300,
+    ));
+    if (empty($res['ok'])) {
+        dol_syslog('mymodule: AI summary failed: '.$res['error'], LOG_WARNING);
+        return '';
+    }
+    return dol_trunc($res['text'], $maxchars);
+}
+```

@@ -127,6 +127,24 @@ if ($action == 'setactive' && GETPOSTISSET('id')) {
 	$action = '';
 }
 
+if ($action == 'importkey') {
+	// one button per detected row: import[module:code] => 1
+	$clicked = GETPOST('import', 'array');
+	$spec = count($clicked) ? (string) key($clicked) : '';
+	$parts = explode(':', $spec);
+
+	if (count($parts) == 2 && $parts[0] !== '' && $parts[1] !== '') {
+		$resimport = aibridge_import_connect($db, $parts[0], $parts[1]);
+		if ($resimport['ok']) {
+			$map = aibridge_import_key_map();
+			setEventMessages($langs->trans('AIBridgeImported', $resimport['label'], $resimport['n_models'], $map[$parts[0]]['label']), null, 'mesgs');
+		} else {
+			setEventMessages($langs->trans('AIBridgeKeySavedButSync', $resimport['error']), null, 'warnings');
+		}
+	}
+	$action = '';
+}
+
 
 /*
  * View
@@ -250,6 +268,44 @@ if (!$n_presets_shown) {
 print '</table>';
 print '</form>';
 print '<br>';
+
+// == one-click import of API keys saved by other AI modules (transition helper)
+
+$import_rows = aibridge_import_detect($db);
+
+if (count($import_rows)) {
+	print load_fiche_titre($langs->trans('AIBridgeImportTitle'), '', 'aibridge@aibridge');
+	print '<div class="opacitymedium" style="margin-bottom:0.5rem;">'.$langs->trans('AIBridgeImportHelp').'</div>';
+
+	print '<form name="aibridge_import" method="POST" action="'.$_SERVER['PHP_SELF'].'">';
+	print '<input type="hidden" name="token" value="'.newToken().'">';
+	print '<input type="hidden" name="action" value="importkey">';
+
+	print '<table class="noborder centpercent">';
+	print '<tr class="liste_titre">';
+	print '<th>'.$langs->trans('AIBridgeImportModule').'</th>';
+	print '<th>'.$langs->trans('Provider').'</th>';
+	print '<th>'.$langs->trans('APIKey').'</th>';
+	print '<th class="right">'.$langs->trans('Action').'</th>';
+	print '</tr>';
+
+	foreach ($import_rows as $row) {
+		$preset = aibridge_preset($row['code']);
+		$icon = !empty($preset['icon']) ? $preset['icon'] : 'fa-plug';
+		$logo = aibridge_get_provider_logo($db, $row['code']);
+
+		print '<tr class="oddeven">';
+		print '<td>'.dol_escape_htmltag($row['module_label']).'</td>';
+		print '<td>'.($logo ? '<img src="'.$logo['datauri'].'" alt="" style="height:1.5em;width:1.5em;object-fit:contain;vertical-align:middle;">' : img_picto('', $icon, 'class="pictofixedwidth"')).' '.dol_escape_htmltag($preset['label']).'</td>';
+		print '<td>'.dol_escape_htmltag($row['masked']).'</td>';
+		print '<td class="right"><input type="submit" class="button small" name="import['.dol_escape_htmltag($row['module'].':'.$row['code']).']" value="'.dol_escape_htmltag($langs->trans('AIBridgeImportBtn')).'"></td>';
+		print '</tr>';
+	}
+
+	print '</table>';
+	print '</form>';
+	print '<br>';
+}
 
 // == custom provider
 

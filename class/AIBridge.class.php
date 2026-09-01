@@ -26,12 +26,17 @@
  * Usage:
  * \code
  * dol_include_once('/aibridge/class/AIBridge.class.php');
- * $result = AIBridge::chat('openai', array(
+ *
+ * // zero-config: no provider/model, the admin "Default models" tab decides
+ * $result = AIBridge::chat('', array(
  *     array('role'=>'user', 'content'=>'Hello!'),
  * ), array('consumer'=>'mymodule'));
  * if ($result['ok']) {
  *     print $result['text'];		// normalized response
  * }
+ *
+ * // explicit provider (+optional model):
+ * $result = AIBridge::chat('openai', $messages, array('consumer'=>'mymodule'));
  *
  * // pick a provider+model for a feature config (chatbot, writer...):
  * $list = AIBridge::models('conversation');	// usable models of active providers
@@ -55,19 +60,28 @@
  */
 class AIBridge
 {
-	/**
-	 * Chat completion against any connected provider.
-	 *
-	 * @param	string	$provider	Provider code (e.g. 'openai', 'deepseek', 'custom2'...) as configured in the admin
-	 * @param	array	$messages	Array of array('role'=>system|user|assistant, 'content'=>string|array of content parts)
-	 * @param	array	$options	Optional: model, system, max_tokens, temperature, top_p, tools, tool_choice,
-	 *								consumer (telemetry tag), timeout (s), clean_html_tags ('1' default)
-	 * @return	array				Normalized response (see file header)
-	 */
+/**
+ * Chat completion against any connected provider.
+ *
+ * @param	string	$provider	Provider code (e.g. 'openai', 'deepseek', 'custom2'...) as configured
+ *								in the admin, or '' / null to use the default text model (admin
+ *								"Default models" tab, or first active provider when not set)
+ * @param	array	$messages	Array of array('role'=>system|user|assistant, 'content'=>string|array of content parts)
+ * @param	array	$options	Optional: model, system, max_tokens, temperature, top_p, tools, tool_choice,
+ *								consumer (telemetry tag), timeout (s), clean_html_tags ('1' default)
+ * @return	array				Normalized response (see file header)
+ */
 	public static function chat($provider, $messages, $options = array())
 	{
 		global $db;
 		if (!is_object($db)) return array('ok'=>false, 'error'=>'AIBridge: no database handler');
+
+		if ($provider === '' || $provider === null) {
+			$def = aibridge_get_effective_default($db, 'chat');
+			if (!count($def)) return array('ok'=>false, 'error'=>'AIBridge: no default text model available (connect a provider in AI-Bridge, or set one in its "Default models" tab)');
+			$provider = $def['provider'];
+			if (empty($options['model'])) $options['model'] = $def['model'];
+		}
 
 		$prov = self::resolveProvider($provider);
 		if (!is_array($prov)) return array('ok'=>false, 'error'=>'AIBridge: provider "'.$provider.'" not found or not active for this entity');
@@ -93,7 +107,8 @@ class AIBridge
 	 * Text embeddings (only OpenAI-compatible providers support them).
 	 *
 	 * @param	mixed	$input		String or array of strings
-	 * @param	array	$options	Optional: provider, model, consumer, timeout
+	 * @param	array	$options	Optional: provider ('' = default embeddings model, or
+	 *								first active provider with a usable one), model, consumer, timeout
 	 * @return	array				array('ok','vectors'=>array of float arrays,'usage','ms','raw') or array('ok'=>false,'error')
 	 */
 	public static function embed($input, $options = array())
@@ -108,16 +123,23 @@ class AIBridge
 			$prov = self::resolveProvider($provider);
 			if (!$prov) return array('ok'=>false, 'error'=>'AIBridge: provider "'.$provider.'" not found or not active for this entity');
 		} else {
-			// first active provider exposing a usable embeddings model
-			foreach (self::getProviders(true) as $candidate) {
-				$models = aibridge_get_models($db, $candidate['rowid'], true, 'embeddings');
-				if (count($models)) {
-					$prov = $candidate;
-					if (empty($options['model'])) {
-						$keys = array_keys($models);
-						$options['model'] = $keys[0];
+			// configured default first, then first active provider exposing a usable embeddings model
+			$def = aibridge_get_default($db, 'embed');
+			if (count($def)) {
+				$prov = self::resolveProvider($def['provider']);
+				if ($prov && empty($options['model'])) $options['model'] = $def['model'];
+			}
+			if (!$prov) {
+				foreach (self::getProviders(true) as $candidate) {
+					$models = aibridge_get_models($db, $candidate['rowid'], true, 'embeddings');
+					if (count($models)) {
+						$prov = $candidate;
+						if (empty($options['model'])) {
+							$keys = array_keys($models);
+							$options['model'] = $keys[0];
+						}
+						break;
 					}
-					break;
 				}
 			}
 			if (!$prov) return array('ok'=>false, 'error'=>'AIBridge: no active provider with a usable embeddings model');
@@ -140,7 +162,8 @@ class AIBridge
 	/**
 	 * Image generation through a multimedia plugin (fal.ai).
 	 *
-	 * @param	string	$provider	Provider code of the image plugin ('falai')
+	 * @param	string	$provider	Provider code of the image plugin ('falai'), or '' / null
+	 *								to use the default image model
 	 * @param	string	$prompt		Image description
 	 * @param	array	$options	Optional: model, aspect, consumer, timeout
 	 * @return	array				array('ok','url','width','height','seed','ms','raw') or array('ok'=>false,'error')
@@ -149,6 +172,13 @@ class AIBridge
 	{
 		global $db;
 		if (!is_object($db)) return array('ok'=>false, 'error'=>'AIBridge: no database handler');
+
+		if ($provider === '' || $provider === null) {
+			$def = aibridge_get_effective_default($db, 'image');
+			if (!count($def)) return array('ok'=>false, 'error'=>'AIBridge: no default image model available (connect an image provider in AI-Bridge, or set one in its "Default models" tab)');
+			$provider = $def['provider'];
+			if (empty($options['model'])) $options['model'] = $def['model'];
+		}
 
 		$prov = self::resolveProvider($provider);
 		if (!is_array($prov)) return array('ok'=>false, 'error'=>'AIBridge: provider "'.$provider.'" not found or not active for this entity');
@@ -278,6 +308,24 @@ class AIBridge
 	{
 		$prov = self::resolveProvider($provider, false);
 		return is_array($prov) ? $prov['def_model'] : '';
+	}
+
+	/**
+	 * What answers a facade call without explicit provider for a verb: the
+	 * admin-configured default ("Default models" tab) or, when not set, the first
+	 * active provider with a usable model of that kind. Useful to show "answering
+	 * with: X" in consumer modules, and to know if AI is available at all.
+	 *
+	 * @param	string	$verb	'chat', 'image' or 'embed'
+	 * @return	array	array('ok'=>bool, 'provider'=>string, 'model'=>string, 'source'=>'setting'|'auto'|'')
+	 */
+	public static function defaultModel($verb = 'chat')
+	{
+		global $db;
+		if (!is_object($db)) return array('ok'=>false, 'provider'=>'', 'model'=>'', 'source'=>'');
+		$def = aibridge_get_effective_default($db, $verb);
+		if (!count($def)) return array('ok'=>false, 'provider'=>'', 'model'=>'', 'source'=>'');
+		return array('ok'=>true, 'provider'=>$def['provider'], 'model'=>$def['model'], 'source'=>$def['source']);
 	}
 
 	/**

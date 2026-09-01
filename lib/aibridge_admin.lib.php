@@ -40,6 +40,11 @@ function aibridge_admin_prepare_head()
 	$head[$h][2] = 'providers';
 	$h++;
 
+	$head[$h][0] = dol_buildpath('/aibridge/admin/defaults.php', 1);
+	$head[$h][1] = $langs->trans('AIBridgeDefaults');
+	$head[$h][2] = 'defaults';
+	$h++;
+
 	$head[$h][0] = dol_buildpath('/aibridge/admin/tester.php', 1);
 	$head[$h][1] = $langs->trans('Tester');
 	$head[$h][2] = 'tester';

@@ -108,3 +108,23 @@ AIBridgeErrLogoSize=El fitxer supera la mida màxima permesa
 AIBridgeNoLogo=Sense logotip
 AIBridgeLogoFromDb=desat a la base de dades
 AIBridgeLogoFromSeed=logotip de sèrie del mòdul
+
+AIBridgeDefaults=Models per defecte
+AIBridgeDefTask=Tasca d'IA
+AIBridgeDefChat=Generació de text
+AIBridgeDefImage=Generació d'imatges
+AIBridgeDefEmbed=Embeddings de text
+AIBridgeDefAuto=(automàtic)
+AIBridgeDefInUse=En ús ara mateix
+AIBridgeDefSourceSetting=per defecte fixat aquí
+AIBridgeDefSourceAuto=primer proveïdor disponible
+AIBridgeDefHelp=Proveïdor i model per defecte per a cada tasca d'IA. Els mòduls que no es volen ocupar de proveïdors simplement criden AIBridge::chat('', ...) sense proveïdor i reben el defecte de cada tasca. Amb "(automàtic)" respon el primer proveïdor actiu amb un model utilitzable d'aquest tipus.
+AIBridgeDefNoOptions=Encara no hi ha proveïdor actiu amb models utilitzables per a aquesta tasca
+AIBridgeDefNoneAvailable=Encara no hi ha res disponible per a aquesta tasca
+AIBridgeErrInvalidDefault=Valor de model per defecte no vàlid
+
+AIBridgeImportTitle=Importar claus API d'altres mòduls
+AIBridgeImportHelp=Connexió amb un clic de claus API ja desades per altres mòduls d'IA instal·lats aquí (Assistants, TicketPlus, AI Writer). Les constants originals d'aquests mòduls mai no es modifiquen.
+AIBridgeImportModule=Mòdul
+AIBridgeImportBtn=Importar clau
+AIBridgeImported=Proveïdor "%s" connectat (%s models) usant la clau del mòdul %s
