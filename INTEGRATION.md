@@ -134,6 +134,14 @@ foreach ($list['models'] as $m) {
 }
 ```
 
+Capability flags are best-effort (heuristics + manual admin override), the provider is
+authoritative. `vision` comes either as `'1'` (boolean: accepts the common image formats)
+or as an explicit extension list like `'.jpg,.jpeg,.png,.gif,.webp'` — resolve `'1'`
+into your own accepted-extensions list before using it in file validations or `accept`
+attributes. The bridge does NOT police attachments: if you send an image part to a model
+that rejects it, the provider answers 4xx and the facade returns it normalized
+(`ok=false, error='API error 4xx: ...'`).
+
 Then call explicitly: `AIBridge::chat($m['provider'], $messages, array('model' => $m['model'], 'consumer' => 'mymodule'));`
 
 Related: `AIBridge::listModels($provider)` (raw list, live or db), `AIBridge::getProviders()`,

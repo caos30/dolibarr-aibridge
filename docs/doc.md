@@ -174,6 +174,9 @@ Mecánica de aviso de actualización (doble superficie, lección de la sesión 3
       bloque "Razonamiento". Retry único sin system message en ambos conectores, adoptando
       el retry si trae texto. Diagnóstico empírico: la misma llamada exacta funciona la
       mayoría de veces (flake ~no determinista, NO causado por el system message).
+      Cierre de sesión: semántica del flag vision documentada en INTEGRATION.md §5
+      ('1' booleano vs lista de extensiones; los consumidores deben resolver '1'; el puente
+      NO policía los adjuntos — rechaza el proveedor con 4xx normalizado).
 - [ ] Revisión visual final de v1.2.0 antes de publicar (lo de las rondas UX de la sesión 2:
       config/provider/tester/calls) y de las 5 cabeceras admin nuevas.
 - [ ] Revisión visual sesión 4: pestaña "Default models" (defaults.php) y sección "Import API
