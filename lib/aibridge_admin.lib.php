@@ -59,17 +59,19 @@ function aibridge_admin_prepare_head()
 }
 
 /**
- * Check (cached: once per session, per version, and at most hourly) if a newer
- * release is published on imasdeweb.com. Uses core DolibarrModules::checkForUpdate()
- * with the module descriptor url_last_version.
+ * Check (cached: at most hourly, and always when the installed version changes)
+ * if a newer release is published on imasdeweb.com. Uses core
+ * DolibarrModules::checkForUpdate() with the module descriptor url_last_version.
  *
  * The hourly TTL avoids the "once per session" gotcha: an admin who kept his
  * browser session open would never see the update alert published after his
  * last visit.
  *
+ * @param	bool	$force	 true to bypass the cache and ask the remote server
+ *                          (used by the Changelog tab: a reload must refresh the info)
  * @return	int		1 if an update is available, 0 if not, -1 if the remote check failed
  */
-function aibridge_check_update()
+function aibridge_check_update($force = false)
 {
 	global $db;
 
@@ -77,7 +79,7 @@ function aibridge_check_update()
 	dol_include_once('/aibridge/core/modules/'.$mod.'.class.php');
 	$objMod = new $mod($db);
 
-	if (!isset($_SESSION[$mod.'_checkRes']) || !isset($_SESSION[$mod.'_checkTime'])
+	if ($force || !isset($_SESSION[$mod.'_checkRes']) || !isset($_SESSION[$mod.'_checkTime'])
 		|| $objMod->version != $_SESSION[$mod.'_currentVersion']
 		|| (time() - (int) $_SESSION[$mod.'_checkTime']) > 3600) {
 		$_SESSION[$mod.'_checkRes'] = $objMod->checkForUpdate(); // tiny remote file, admin-only pages

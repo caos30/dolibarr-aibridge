@@ -61,6 +61,25 @@ class modAibridge extends DolibarrModules
 		// providers.json) uploaded via FTP after each Dolistore release.
 		$this->url_last_version = 'https://imasdeweb.com/UserFiles/dolibarr/aibridge/version.txt';
 
+		// Ask the remote server for the last published version: Dolibarr reads
+		// $this->needUpdate / $this->lastVersion to badge the module in
+		// Home > Setup > Modules (admin/modules.php). Cached in session (max 1 h)
+		// so the remote call happens at most hourly per session. Same pattern
+		// as modAssistants / modTicketplus.
+		if ((int) DOL_VERSION >= 14) {
+			$_name_ = $this->name;
+			if (!empty($_SESSION['lastVersion_'.$_name_]) && !empty($_SESSION['lastVersionTime_'.$_name_])
+				&& (time() - (int) $_SESSION['lastVersionTime_'.$_name_]) <= 3600) {
+				$this->lastVersion = $_SESSION['lastVersion_'.$_name_];
+				if (isset($_SESSION['needUpdate_'.$_name_])) $this->needUpdate = $_SESSION['needUpdate_'.$_name_];
+			} else {
+				$this->checkForUpdate();
+				if (!empty($this->lastVersion)) $_SESSION['lastVersion_'.$_name_] = $this->lastVersion;
+				if (isset($this->needUpdate)) $_SESSION['needUpdate_'.$_name_] = $this->needUpdate;
+				$_SESSION['lastVersionTime_'.$_name_] = time();
+			}
+		}
+
 		$current_version = trim(@file_get_contents(__DIR__.'/../../version.txt'));
 		$this->version = $current_version ? $current_version : '1.0.0';
 
@@ -161,6 +180,11 @@ class modAibridge extends DolibarrModules
 	public function remove($options = '')
 	{
 		$sql = array();
+
+		// forget the cached remote version of this session
+		if (isset($_SESSION['lastVersion_'.$this->name])) unset($_SESSION['lastVersion_'.$this->name]);
+		if (isset($_SESSION['needUpdate_'.$this->name])) unset($_SESSION['needUpdate_'.$this->name]);
+		if (isset($_SESSION['lastVersionTime_'.$this->name])) unset($_SESSION['lastVersionTime_'.$this->name]);
 
 		return $this->_remove($sql, $options);
 	}

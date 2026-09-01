@@ -53,9 +53,10 @@ llxHeader('', $title, $help_url);
 $linkback = '<a href="'.DOL_URL_ROOT.'/admin/modules.php">'.$langs->trans('BackToModuleList').'</a>';
 print load_fiche_titre($langs->trans('AIBridgeSetup'), $linkback, 'title_setup');
 
-// = alert about updates for this module (remote check runs once per session)
+// = alert about updates for this module (this tab ALWAYS asks the remote
+//   server: just reloading the page refreshes the version information)
 
-if (aibridge_check_update() > 0) {
+if (aibridge_check_update(true) > 0) {
 	print '<div class="warning" style="margin:1rem 0;">'.img_picto('', 'info').' '
 		.str_replace('{1}', '<a href="'.$_SERVER['PHP_SELF'].'"><u>'.$langs->trans('AIBridgeChangelog').'</u></a>', $langs->trans('modAibridgeNewVersionAvailable'))
 		.'</div>';

@@ -160,5 +160,12 @@ Semver SOLO sobre la fachada. El resto `@internal`. El fallo devuelto es array('
   no hay checkTime en sesión, cambió la versión local o pasó 1 h; verificado por CLI con
   master.inc.php que la instancia YA SE SIRVE DE ESTA VM — conf.php apunta a dolibarr23.oco).
   Añadida además la cabecera estándar de sección en las 5 páginas admin (patrón
-  assistants/ticketplus): load_fiche_titre(AIBridgeSetup, linkback→/admin/modules.php,
+  assistants/ticketplus):   load_fiche_titre(AIBridgeSetup, linkback→/admin/modules.php,
   'title_setup'); provider.php conserva además su linkback de pestaña (→ config.php).
+- **2026-09-01 (sesión 3, ronda 3)**: changelog.php ahora FUERZA la consulta remota
+  (aibridge_check_update(true): recargar la pestaña = info fresca; el helper cachea TTL 1h para
+  el resto de páginas). Añadido al constructor de modAibridge el bloque patrón
+  assistants/ticketplus que alimenta la INSIGNIA del listado de módulos (core admin/modules.php
+  lee $objMod->needUpdate y no llama checkForUpdate por sí mismo): cache sesión
+  lastVersion_/needUpdate_/lastVersionTime_ con TTL 1h + unset en remove(). Verificado por CLI:
+  needUpdate=true, lastVersion=2.3.0.
