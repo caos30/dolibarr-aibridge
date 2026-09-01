@@ -7,6 +7,7 @@
 - Added: retention lottery on the API calls log: 5% chance on each completed call to purge records older than the configured retention. Amortized self-compaction with no cron needed.
 - Improved: "purge older records" on the calls page now also sets the automatic retention (7/30/90/180/365 days).
 - Added: new admin "Changelog" tab (always-fresh from the release server) and update-available alert on the module configuration; new Catalan, German, French, Italian and Portuguese translations (7 languages).
+- Added: per-task default models — new "Default models" admin tab to choose the default provider+model for text generation, image generation and embeddings. The facade becomes provider-agnostic: AIBridge::chat('', ...), image('', ...) and embed() without an explicit provider resolve the configured default and, when not set or stale, the first active provider with a usable model of that kind (graceful degradation, never an error). New AIBridge::defaultModel($verb) tells consumer modules what would answer (provider, model, source).
 
 ## v 1.1.0 [2026-08-31]
 - Added: provider logos stored in the database (base64 + format, no file paths). Seeded from the bundled icons when the module is activated; upload/replace/remove on each provider card (PNG or script-free SVG, max 100 KB).
