@@ -90,7 +90,16 @@ $head = aibridge_admin_prepare_head();
 print dol_get_fiche_head($head, 'tester', $title, -1, 'aibridge@aibridge');
 
 $providers = aibridge_get_providers($db, true);
-$sel_provider = GETPOSTISSET('provider') ? GETPOST('provider', 'aZ09') : (count($providers) ? $providers[0]['code'] : '');
+$sel_provider = GETPOSTISSET('provider') ? GETPOST('provider', 'aZ09') : '';
+
+// usable models of every chat-capable provider (for the provider -> model dependent selects)
+$modelsbyprovider = array();
+foreach ($providers as $p) {
+	if ($p['protocol'] == 'plugin_falai') continue;	// text tester only
+	$modelsbyprovider[$p['code']] = array_keys(aibridge_get_models($db, $p['rowid'], true));
+}
+if ($sel_provider === '' && count($modelsbyprovider)) $sel_provider = key($modelsbyprovider);
+$models = isset($modelsbyprovider[$sel_provider]) ? $modelsbyprovider[$sel_provider] : array();
 
 print '<form name="aibridge_tester" method="POST" action="'.$_SERVER['PHP_SELF'].'">';
 print '<input type="hidden" name="token" value="'.newToken().'">';
@@ -100,25 +109,18 @@ print '<table class="noborder centpercent">';
 print '<tr class="liste_titre"><th class="width250">'.$langs->trans('Field').'</th><th>'.$langs->trans('Value').'</th></tr>';
 
 // provider
-print '<tr class="oddeven"><td>'.$langs->trans('Provider').'</td><td><select name="provider" class="flat minwidth200">';
-foreach ($providers as $p) {
-	if ($p['protocol'] == 'plugin_falai') continue;	// text tester only
-	print '<option value="'.dol_escape_htmltag($p['code']).'"'.($sel_provider == $p['code'] ? ' selected' : '').'>'.dol_escape_htmltag($p['label']).'</option>';
+print '<tr class="oddeven"><td>'.$langs->trans('Provider').'</td><td><select name="provider" class="flat minwidth200" onchange="aibridgeTesterOnProvider(this)">';
+foreach ($modelsbyprovider as $code => $mlist) {
+	$plabel = '';
+	foreach ($providers as $p) if ($p['code'] == $code) $plabel = $p['label'];
+	print '<option value="'.dol_escape_htmltag($code).'"'.($sel_provider == $code ? ' selected' : '').'>'.dol_escape_htmltag($plabel !== '' ? $plabel : $code).'</option>';
 }
 print '</select></td></tr>';
 
-// model (usable models of the selected provider)
-$models = array();
-if ($sel_provider !== '') {
-	foreach ($providers as $p) {
-		if ($p['code'] == $sel_provider) {
-			$models = aibridge_get_models($db, $p['rowid'], true);
-		}
-	}
-}
-print '<tr class="oddeven"><td>'.$langs->trans('Model').'</td><td><select name="model" class="flat minwidth300">';
-foreach ($models as $m) {
-	print '<option value="'.dol_escape_htmltag($m['model']).'"'.(GETPOST('model', 'nohtml') == $m['model'] ? ' selected' : '').'>'.dol_escape_htmltag($m['model']).'</option>';
+// model (usable models of the selected provider, refreshed client-side on provider change)
+print '<tr class="oddeven"><td>'.$langs->trans('AIBridgeModel').'</td><td><select name="model" id="aibridge_tester_model" class="flat minwidth300">';
+foreach ($models as $model_id) {
+	print '<option value="'.dol_escape_htmltag($model_id).'"'.(GETPOST('model', 'nohtml') == $model_id ? ' selected' : '').'>'.dol_escape_htmltag($model_id).'</option>';
 }
 if (!count($models)) print '<option value="">--</option>';
 print '</select> <span class="opacitymedium">('.$langs->trans('AIBridgeUsableOnly').')</span></td></tr>';
@@ -127,10 +129,37 @@ print '</select> <span class="opacitymedium">('.$langs->trans('AIBridgeUsableOnl
 print '<tr class="oddeven"><td>'.$langs->trans('AIBridgeSystemMessage').'</td><td><textarea name="system" class="minwidth500" rows="2"></textarea></td></tr>';
 print '<tr class="oddeven"><td>'.$langs->trans('AIBridgePrompt').'</td><td><textarea name="prompt" class="minwidth500" rows="4">'.dol_escape_htmltag(GETPOST('prompt', 'restricthtml')).'</textarea></td></tr>';
 print '<tr class="oddeven"><td>'.$langs->trans('AIBridgeMaxTokens').'</td><td><input type="text" name="max_tokens" class="width80" value="'.dol_escape_htmltag(GETPOST('max_tokens', 'int')).'"></td></tr>';
-print '<tr class="oddeven"><td>temperature</td><td><input type="text" name="temperature" class="width80" value="'.dol_escape_htmltag(GETPOST('temperature', 'alphanohtml')).'"></td></tr>';
+print '<tr class="oddeven"><td>'.$langs->trans('AIBridgeTemperature').'</td><td><input type="text" name="temperature" class="width80" value="'.dol_escape_htmltag(GETPOST('temperature', 'alphanohtml')).'"></td></tr>';
 print '<tr class="oddeven"><td></td><td><input type="submit" class="button" value="'.$langs->trans('AIBridgeRunTest').'"></td></tr>';
 print '</table>';
 print '</form>';
+
+// dependent selects: rebuild the model list when the provider changes (no reload:
+// the typed prompt/system message stay intact)
+print '<script>
+var aibridgeTesterModels = '.json_encode($modelsbyprovider).';
+function aibridgeTesterOnProvider(sel) {
+	var target = document.getElementById("aibridge_tester_model");
+	if (!target) return;
+	var current = target.value;
+	while (target.firstChild) target.removeChild(target.firstChild);
+	var list = aibridgeTesterModels[sel.value] || [];
+	var kept = false;
+	for (var i = 0; i < list.length; i++) {
+		var o = document.createElement("option");
+		o.value = list[i];
+		o.text = list[i];
+		if (list[i] === current) { o.selected = true; kept = true; }
+		target.appendChild(o);
+	}
+	if (!list.length) {
+		var o = document.createElement("option");
+		o.value = "";
+		o.text = "--";
+		target.appendChild(o);
+	}
+}
+</script>';
 
 // == result
 

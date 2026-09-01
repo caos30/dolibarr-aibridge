@@ -83,7 +83,7 @@ print '<th>'.$langs->trans('Date').'</th>';
 print '<th>'.$langs->trans('User').'</th>';
 print '<th>'.$langs->trans('AIBridgeConsumer').'</th>';
 print '<th>'.$langs->trans('Provider').'</th>';
-print '<th>'.$langs->trans('Model').'</th>';
+print '<th>'.$langs->trans('AIBridgeModel').'</th>';
 print '<th class="right">ms</th>';
 print '<th class="right">'.$langs->trans('AIBridgeTokens').'</th>';
 print '<th>endpoint</th>';

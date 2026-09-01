@@ -112,4 +112,9 @@ Semver SOLO sobre la fachada. El resto `@internal`. El fallo devuelto es array('
   gestión; cambiar clave = ficha provider.php), plugin_falai fuera del SELECT de protocolo
   custom, enlace "Volver al listado" (linkback en dol_get_fiche_head) y FIX latente: rekey de un
   proveedor custom ya no resetea label/protocol/base_url (precedencia custom > preset > row > default).
+  3ª ronda (mismo día): toggle-all (checkbox maestro) en cabeceras Utilizable/Visible de provider.php;
+  tester con selects dependientes provider→model sin reload (JSON embebido de modelos utilizables);
+  FIX etiquetas: clave core `Model` (= "Plantilla documento" en es, contexto plantillas ODT) sustituida
+  por `AIBridgeModel` en tester/calls/provider (la sobrescritura de claves core desde el módulo no es
+  fiable); añadidas traducciones ausentes AIBridgeMaxTokens y AIBridgeTemperature (es/en).
   Pendiente: checklist de navegador.

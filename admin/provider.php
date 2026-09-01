@@ -285,6 +285,13 @@ print '</table><br>';
 
 // == models table
 
+print '<script>
+function aibridgeToggleChecks(master, cls) {
+	var boxes = document.querySelectorAll("input[type=checkbox]." + cls);
+	for (var i = 0; i < boxes.length; i++) boxes[i].checked = master.checked;
+}
+</script>';
+
 print '<form name="aibridge_models" method="POST" action="'.$_SERVER['PHP_SELF'].'">';
 print '<input type="hidden" name="token" value="'.newToken().'">';
 print '<input type="hidden" name="id" value="'.$id.'">';
@@ -294,10 +301,10 @@ print '<div class="div-table-responsive-no-min">';
 print '<table class="noborder centpercent">';
 print '<tr class="liste_titre">';
 print '<th class="center">'.$langs->trans('AIBridgeDefaultModel').'</th>';
-print '<th>'.$langs->trans('Model').'</th>';
+print '<th>'.$langs->trans('AIBridgeModel').'</th>';
 print '<th>'.$langs->trans('Type').'</th>';
-print '<th class="center">'.$langs->trans('AIBridgeUsable').'</th>';
-print '<th class="center">'.$langs->trans('AIBridgeVisible').'</th>';
+print '<th class="center">'.$langs->trans('AIBridgeUsable').' <input type="checkbox" onclick="aibridgeToggleChecks(this, \'chkusable\')"></th>';
+print '<th class="center">'.$langs->trans('AIBridgeVisible').' <input type="checkbox" onclick="aibridgeToggleChecks(this, \'chkvisible\')"></th>';
 print '<th>'.$langs->trans('AIBridgeCapabilities').'</th>';
 print '<th>'.$langs->trans('Context').'</th>';
 print '<th class="right">'.$langs->trans('Action').'</th>';
@@ -324,8 +331,8 @@ foreach ($models as $m) {
 		print '<td colspan="6"><span class="opacitymedium">'.$langs->trans('AIBridgeEditingBelow').'</span></td>';
 	} else {
 		print '<td>'.dol_escape_htmltag($m['type']).'</td>';
-		print '<td class="center"><input type="checkbox" name="usable['.$m['rowid'].']"'.($m['usable'] ? ' checked' : '').'></td>';
-		print '<td class="center"><input type="checkbox" name="visible['.$m['rowid'].']"'.($m['visible'] ? ' checked' : '').'></td>';
+		print '<td class="center"><input type="checkbox" class="chkusable" name="usable['.$m['rowid'].']"'.($m['usable'] ? ' checked' : '').'></td>';
+		print '<td class="center"><input type="checkbox" class="chkvisible" name="visible['.$m['rowid'].']"'.($m['visible'] ? ' checked' : '').'></td>';
 
 		$caps = array();
 		if ($m['vision'] !== '') $caps[] = $langs->trans('AIBridgeVision');
