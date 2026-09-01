@@ -133,6 +133,27 @@ class AIBridgeConnectorAnthropic extends AIBridgeConnector
 		}
 
 		$normalized = $this->normalize($decoded);
+
+		// == degraded retry: experimental reasoning models occasionally return only
+		// thinking blocks and no final text (stop_reason=stop). One retry without
+		// the system parameter (mirrors the OpenAI connector guard).
+		if ($normalized['text'] === '' && $normalized['reasoning'] !== '') {
+			dol_syslog('AIBridge -- empty final content with reasoning, degraded retry for '.$model, LOG_DEBUG);
+			$minimal = array('model'=>$model, 'max_tokens'=>$payload['max_tokens'], 'messages'=>$api_messages);
+			if (!empty($options['tools'])) $minimal['tools'] = $options['tools'];
+			if (!empty($options['tool_choice'])) $minimal['tool_choice'] = $options['tool_choice'];
+			$res2 = $this->http('POST', $endpoint, $headers, json_encode($minimal), $timeout);
+			$decoded2 = json_decode($res2['body'], true);
+			if ($res2['error'] === '' && $res2['code'] < 400 && is_array($decoded2) && isset($decoded2['content'])) {
+				$normalized2 = $this->normalize($decoded2);
+				if ($normalized2['text'] !== '') {
+					$normalized = $normalized2;
+					$decoded = $decoded2;
+					$res = $res2;
+				}
+			}
+		}
+
 		$normalized['model'] = isset($decoded['model']) ? $decoded['model'] : $model;
 		$normalized['provider'] = $prov['code'];
 		$normalized['ms'] = (int) round((microtime(true) - $ts1) * 1000);

@@ -5,6 +5,8 @@
 ## v 1.2.1 [2026-09-01]
 - Added: multimodal message content parts are now protocol-agnostic. Image parts are accepted in any known shape (normalized `image/source/base64`, OpenAI `image_url` array or data-URI string) and translated to the provider dialect by each connector, so consumer modules never need to know the protocol (first consumer: Assistants v23).
 - Added: `AIBridge::models()` picker entries now include `price_in` / `price_out` (best-effort catalog prices, when known).
+- Fixed: the facade file now includes its own lib — using `AIBridge::chat('', ...)` (the documented zero-config style) without loading `aibridge.lib.php` first was fatal ("undefined function").
+- Improved: new degradation rule on empty final answers. Some experimental reasoning models occasionally return `finish_reason=stop` with ALL the output inside `reasoning_content` and an empty final content (verified: deepseek-v4-flash-vision-exp flakes), which made the chat UI show only the "Reasoning" box. Both connectors now retry once without the system message and adopt the retry when it produces text.
 
 ## v 1.2.0 [2026-08-31]
 - Added: AIBridge::models($type, $provider='') in the facade, a cross-provider list of usable models (provider, label, model, default flag, capabilities) to feed model pickers in consumer modules' configuration (e.g. chatbot setup in TicketPlus).

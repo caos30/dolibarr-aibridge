@@ -28,6 +28,10 @@
  *   haiku/max_tokens...).
  * - DEGRADE on parameter errors: if the endpoint answers 4xx complaining
  *   about a parameter, retry once with the bare minimum payload.
+ * - DEGRADE on empty final answers: some experimental reasoning models
+ *   occasionally return finish_reason=stop with ALL the output inside
+ *   reasoning_content and an empty content (verified: deepseek-v4-*-exp).
+ *   Retry once without the system message (flaky chat templates).
  * - ONE place for curl + telemetry: no copy-pasted 60-line blocks per
  *   provider. Telemetry is written by the base class for every call.
  */

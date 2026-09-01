@@ -166,6 +166,14 @@ Mecánica de aviso de actualización (doble superficie, lección de la sesión 3
       (parseImagePart + traducción image/source ↔ image_url; aditivo) y price_in/price_out
       en el picker models(). Motivado por la FASE 2 de assistants (v23.0.0 refactorizada
       sobre la fachada: ver assistants/doc.md §21). v1.2.1.
+      Ronda 2 (post-review Sergi): FIX fachada auto-incluye su lib (chat('') fataneba sin
+      cargar aibridge.lib.php — destapado por el smoke de fase 2) y NUEVA regla de
+      degradación "respuesta final vacía": modelos razonadores experimentales
+      (deepseek-v4-flash-vision-exp verificado) devuelven a veces finish=stop con todo el
+      output en reasoning_content y content='' → la UI de assistants solo mostraba el
+      bloque "Razonamiento". Retry único sin system message en ambos conectores, adoptando
+      el retry si trae texto. Diagnóstico empírico: la misma llamada exacta funciona la
+      mayoría de veces (flake ~no determinista, NO causado por el system message).
 - [ ] Revisión visual final de v1.2.0 antes de publicar (lo de las rondas UX de la sesión 2:
       config/provider/tester/calls) y de las 5 cabeceras admin nuevas.
 - [ ] Revisión visual sesión 4: pestaña "Default models" (defaults.php) y sección "Import API
