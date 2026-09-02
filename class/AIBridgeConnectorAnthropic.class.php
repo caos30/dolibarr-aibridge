@@ -69,7 +69,8 @@ class AIBridgeConnectorAnthropic extends AIBridgeConnector
 		if (isset($options['temperature']) && $options['temperature'] !== '') $payload['temperature'] = $options['temperature'];
 		if (isset($options['top_p']) && $options['top_p'] !== '') $payload['top_p'] = $options['top_p'];
 		if (!empty($options['stop'])) $payload['stop_sequences'] = $options['stop'];
-		if (!empty($options['tools'])) $payload['tools'] = $options['tools'];
+		$tools = !empty($options['tools']) ? $this->translateTools($options['tools']) : array();
+		if (count($tools)) $payload['tools'] = $tools;
 		if (!empty($options['tool_choice'])) $payload['tool_choice'] = $options['tool_choice'];
 
 		$headers = array(
@@ -89,7 +90,7 @@ class AIBridgeConnectorAnthropic extends AIBridgeConnector
 		if ($res['error'] === '' && $res['code'] >= 400 && $this->looksLikeParamError($res['code'], $res['body'])) {
 			$minimal = array('model'=>$model, 'max_tokens'=>$payload['max_tokens'], 'messages'=>$api_messages);
 			if (isset($payload['system'])) $minimal['system'] = $payload['system'];
-			if (!empty($options['tools'])) $minimal['tools'] = $options['tools'];
+			if (count($tools)) $minimal['tools'] = $tools;
 			if (!empty($options['tool_choice'])) $minimal['tool_choice'] = $options['tool_choice'];
 			dol_syslog('AIBridge -- param error, degraded retry with minimal payload for '.$model, LOG_DEBUG);
 			$res = $this->http('POST', $endpoint, $headers, json_encode($minimal), $timeout);
@@ -120,7 +121,7 @@ class AIBridgeConnectorAnthropic extends AIBridgeConnector
 		if ($normalized['text'] === '' && $normalized['reasoning'] !== '') {
 			dol_syslog('AIBridge -- empty final content with reasoning, degraded retry for '.$model, LOG_DEBUG);
 			$minimal = array('model'=>$model, 'max_tokens'=>$payload['max_tokens'], 'messages'=>$api_messages);
-			if (!empty($options['tools'])) $minimal['tools'] = $options['tools'];
+			if (count($tools)) $minimal['tools'] = $tools;
 			if (!empty($options['tool_choice'])) $minimal['tool_choice'] = $options['tool_choice'];
 			$res2 = $this->http('POST', $endpoint, $headers, json_encode($minimal), $timeout);
 			$decoded2 = json_decode($res2['body'], true);
@@ -228,6 +229,40 @@ class AIBridgeConnectorAnthropic extends AIBridgeConnector
 			}
 		}
 		return array('system'=>$system, 'messages'=>$api_messages);
+	}
+
+	/**
+	 * Translate tool declarations into the Anthropic dialect.
+	 *
+	 * The de-facto universal declaration shape is the OpenAI one
+	 * ({type:'function', function:{name, description, parameters}}); consumers
+	 * declare once in that shape and this connector translates to
+	 * {name, description, input_schema}. Declarations already carrying the
+	 * Anthropic shape pass through untouched.
+	 *
+	 * @param	array	$tools	Tool declarations (mixed shapes tolerated)
+	 * @return	array	Anthropic-shaped declarations
+	 */
+	protected function translateTools($tools)
+	{
+		$out = array();
+		if (!is_array($tools)) return $out;
+		foreach ($tools as $t) {
+			if (!is_array($t)) continue;
+			if (isset($t['name'], $t['input_schema'])) {
+				$out[] = $t; // already anthropic shape
+				continue;
+			}
+			if (isset($t['function']['name'])) {
+				$out[] = array(
+					'name' => (string) $t['function']['name'],
+					'description' => isset($t['function']['description']) ? (string) $t['function']['description'] : '',
+					'input_schema' => (isset($t['function']['parameters']) && is_array($t['function']['parameters']))
+						? $t['function']['parameters'] : array('type'=>'object', 'properties'=>array()),
+				);
+			}
+		}
+		return $out;
 	}
 
 	/**

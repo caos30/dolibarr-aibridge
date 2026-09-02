@@ -309,3 +309,11 @@ Mecánica de aviso de actualización (doble superficie, lección de la sesión 3
   + docblock del header de AIBridge.class.php (el ejemplo canónico del loop). ChangeLog
   v1.3.0 [pendiente] (junto a la 1.2.2 sin publicar; version.txt se bumpea al publicar).
   Sin cambios de fachada rompibles, sin descriptor, sin ciclo re-enable.
+- **2026-09-02 (sesión 7bis, amplía la 7 para F3 de assistants)**: `translateTools()` en el
+  conector Anthropic — las DECLARATIONS de tools viajan en shape openai (de-facto universal,
+  lo que documenta INTEGRATION.md) y el conector las traduce a `{name, description,
+  input_schema}` al montar el payload (passthrough si ya vienen en shape anthropic; entradas
+  basura se descartan; sin `parameters` → schema objeto vacío por defecto). Aplicado al
+  payload inicial y a los 2 retries degradados. 4 checks nuevos en tool_roundtrip_test
+  (30/30). Motivación: assistants (F3) declara sus tools UNA vez y no conoce el protocolo
+  del provider que el usuario haya conectado.

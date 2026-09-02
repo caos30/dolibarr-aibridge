@@ -216,6 +216,30 @@ check('normalized -> dialect -> normalized keeps shape',
 	&& $rec['text'] === 'Let me check.');
 
 // ============================================================================
+// 6) translateTools(): openai-shape declarations -> anthropic dialect
+// ============================================================================
+echo "== Anthropic translateTools() ==\n";
+$tt = new ReflectionMethod('AIBridgeConnectorAnthropic', 'translateTools');
+$tt->setAccessible(true);
+
+$decl = array(
+	array('type'=>'function', 'function'=>array(
+		'name'=>'dolibarr_list',
+		'description'=>'List business objects',
+		'parameters'=>array('type'=>'object', 'properties'=>array('object'=>array('type'=>'string')), 'required'=>array('object')),
+	)),
+	array('name'=>'already_anthropic', 'description'=>'passthrough', 'input_schema'=>array('type'=>'object', 'properties'=>array())),
+	'not-an-array',
+	array('type'=>'function', 'function'=>array('name'=>'no_params')),
+);
+$t = $tt->invoke($anthropic, $decl);
+check('openai shape translated', $t[0] === array('name'=>'dolibarr_list', 'description'=>'List business objects',
+	'input_schema'=>array('type'=>'object', 'properties'=>array('object'=>array('type'=>'string')), 'required'=>array('object'))));
+check('anthropic shape passthrough', $t[1] === array('name'=>'already_anthropic', 'description'=>'passthrough', 'input_schema'=>array('type'=>'object', 'properties'=>array())));
+check('garbage entries skipped', count($t) === 3);
+check('missing parameters -> default schema', $t[2] === array('name'=>'no_params', 'description'=>'', 'input_schema'=>array('type'=>'object', 'properties'=>array())));
+
+// ============================================================================
 // Result
 // ============================================================================
 echo "\n".$checks." checks, ".count($failures)." failures\n";
