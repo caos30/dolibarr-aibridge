@@ -53,7 +53,10 @@ class AIBridgeConnectorAnthropic extends AIBridgeConnector
 		$clean = isset($options['clean_html_tags']) ? $options['clean_html_tags'] : '1';
 		$endpoint = rtrim($prov['base_url'], '/').'/v1/messages';
 
-		// == system param + user/assistant messages only
+		// == system param (as a block array: prompt caching needs an explicit
+		// cache_control breakpoint, and tools + system are the stable prefix that
+		// every call of a conversation repeats — without this mark Anthropic
+		// serves 100% of those tokens at full input price, every call)
 		$system = isset($options['system']) ? (string) $options['system'] : '';
 		$messages_built = $this->buildMessages($messages, $system, $clean);
 		$system = $messages_built['system'];
@@ -65,12 +68,22 @@ class AIBridgeConnectorAnthropic extends AIBridgeConnector
 			'max_tokens' => !empty($options['max_tokens']) ? (int) $options['max_tokens'] : self::DEFAULT_MAX_TOKENS,
 			'messages' => $api_messages,
 		);
-		if ($system !== '') $payload['system'] = $system;
+		if ($system !== '') {
+			$payload['system'] = array(array(
+				'type' => 'text',
+				'text' => $system,
+				'cache_control' => array('type' => 'ephemeral'),
+			));
+		}
 		if (isset($options['temperature']) && $options['temperature'] !== '') $payload['temperature'] = $options['temperature'];
 		if (isset($options['top_p']) && $options['top_p'] !== '') $payload['top_p'] = $options['top_p'];
 		if (!empty($options['stop'])) $payload['stop_sequences'] = $options['stop'];
 		$tools = !empty($options['tools']) ? $this->translateTools($options['tools']) : array();
-		if (count($tools)) $payload['tools'] = $tools;
+		if (count($tools)) {
+			// breakpoint at the END of the tools prefix (caches tools+system)
+			$tools[count($tools) - 1]['cache_control'] = array('type' => 'ephemeral');
+			$payload['tools'] = $tools;
+		}
 		if (!empty($options['tool_choice'])) $payload['tool_choice'] = $options['tool_choice'];
 
 		$headers = array(

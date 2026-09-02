@@ -317,3 +317,20 @@ Mecánica de aviso de actualización (doble superficie, lección de la sesión 3
   payload inicial y a los 2 retries degradados. 4 checks nuevos en tool_roundtrip_test
   (30/30). Motivación: assistants (F3) declara sus tools UNA vez y no conoce el protocolo
   del provider que el usuario haya conectado.
+- **2026-09-02 (sesión 9, prompt-cache)**: investigación del 99% cache-miss reportado por
+  Sergi en el panel DeepSeek (deepseek-v4-flash-vision-exp, tool-calling de assistants).
+  Verificado con los payloads reales de `llx_aibridge_calls`: el pipeline YA era prefix-
+  estable dentro de un turno (cabezas 1024/1024 idénticas entre pasos a segundos de
+  distancia) — aibridge NO rompe el prefijo (microtime solo mide latencia, nunca toca el
+  prompt; system va primero; tools estáticas). Aclaración conceptual: los dialectos openai
+  NO tienen "conversation id" para cachear — el cacheo de prefijo es automático y SOLO
+  depende de bytes idénticos de arranque. Fixes que SÍ eran nuestros (viven en assistants,
+  sesión propia): rephrase standalone por turno + no-replay del loop de tools. De esta
+  parte aibridge: (1) conector Anthropic ahora marca tools+system con `cache_control:
+  ephemeral` (sin marcas explícitas Anthropic NO cachea NADA — 0% por construcción);
+  (2) nuevo `scripts/cache_probe.php` (manual, dispara 2 llamadas reales) para el veredicto
+  empírico por provider+model: imprime cached_tokens / prompt_cache_hit_tokens /
+  cache_read_input_tokens de cada dialecto. tool_roundtrip_test 30/30 tras el cambio
+  (el shape de system no lo assertiona). PENDIENTE: Sergi corre el probe contra
+  deepseek-v4-flash-vision-exp; si el call 2 sale 0, ese modelo no participa del context
+  caching (decisión de modelo para conversaciones con tools).
