@@ -25,7 +25,9 @@
  * - the system message travels as a separate "system" parameter,
  * - max_tokens is REQUIRED (we default it to 4096),
  * - auth headers are x-api-key + anthropic-version instead of Bearer,
- * - the response is a list of content blocks (text / thinking / citations).
+ * - the response is a list of content blocks (text / thinking / tool_use),
+ * - tool results travel as user turns with tool_result blocks (translated here
+ *   from the normalized role='tool' shape).
  */
 
 dol_include_once('/aibridge/class/AIBridgeConnector.class.php');
@@ -53,31 +55,9 @@ class AIBridgeConnectorAnthropic extends AIBridgeConnector
 
 		// == system param + user/assistant messages only
 		$system = isset($options['system']) ? (string) $options['system'] : '';
-		$api_messages = array();
-		if (is_array($messages)) {
-			foreach ($messages as $msg) {
-				if (!is_array($msg) || empty($msg['role'])) continue;
-				$content = isset($msg['content']) ? $msg['content'] : '';
-				if ($msg['role'] == 'system') {
-					$system = ($system !== '' ? "\n\n" : '').(is_string($content) ? $this->cleanText($content, $clean) : '');
-					continue;
-				}
-				if (is_array($content)) {
-					foreach ($content as $i => $part) {
-						if (isset($part['text'])) {
-							// text part: clean
-							$content[$i]['text'] = $this->cleanText($part['text'], $clean);
-						} elseif (($img = $this->parseImagePart($part)) !== null) {
-							// image part (any known shape): rewrite in the anthropic dialect
-							$content[$i] = array('type'=>'image', 'source'=>array('type'=>'base64', 'media_type'=>$img['media_type'], 'data'=>$img['data']));
-						}
-					}
-				} else {
-					$content = $this->cleanText($content, $clean);
-				}
-				$api_messages[] = array('role'=>$msg['role'], 'content'=>$content);
-			}
-		}
+		$messages_built = $this->buildMessages($messages, $system, $clean);
+		$system = $messages_built['system'];
+		$api_messages = $messages_built['messages'];
 
 		// == payload: max_tokens is required by the protocol
 		$payload = array(
@@ -163,6 +143,94 @@ class AIBridgeConnectorAnthropic extends AIBridgeConnector
 	}
 
 	/**
+	 * Build the anthropic messages array and the system parameter.
+	 *
+	 * Tool-calling round-trip (normalized shape in, Anthropic dialect out):
+	 * - assistant turn requesting tools: array('role'=>'assistant', 'content'=>string,
+	 *   'tool_calls'=>array(array('id'=>.., 'name'=>.., 'args'=>array))) → content blocks
+	 *   {type:'text'} + {type:'tool_use', id, name, input} (the dialect shape).
+	 * - tool result turn: array('role'=>'tool', 'tool_call_id'=>.., 'content'=>string) →
+	 *   a user turn with a {type:'tool_result'} block (payload: never html-cleaned).
+	 * - history system roles are merged into the system parameter.
+	 *
+	 * @param	array	$messages			Conversation messages
+	 * @param	string	$system				System message from options ('' to skip)
+	 * @param	string	$clean_html_tags	'1' to strip html
+	 * @return	array	array('system'=>string, 'messages'=>array)
+	 */
+	protected function buildMessages($messages, $system, $clean_html_tags)
+	{
+		$api_messages = array();
+		if (is_array($messages)) {
+			foreach ($messages as $msg) {
+				if (!is_array($msg) || empty($msg['role'])) continue;
+				$content = isset($msg['content']) ? $msg['content'] : '';
+				if ($msg['role'] == 'system') {
+					// append to (not replace) the system parameter (bug found by tests/tool_roundtrip_test.php)
+					$system = ($system !== '' ? $system."\n\n" : '').(is_string($content) ? $this->cleanText($content, $clean_html_tags) : '');
+					continue;
+				}
+
+				// tool result (normalized shape) -> user turn with a tool_result block
+				// (payload data: never html-cleaned)
+				if ($msg['role'] == 'tool') {
+					$api_messages[] = array(
+						'role' => 'user',
+						'content' => array(array(
+							'type' => 'tool_result',
+							'tool_use_id' => isset($msg['tool_call_id']) ? (string) $msg['tool_call_id'] : '',
+							'content' => is_string($content) ? $content : json_encode($content),
+						)),
+					);
+					continue;
+				}
+
+				if (is_array($content)) {
+					foreach ($content as $i => $part) {
+						if (isset($part['text'])) {
+							// text part: clean
+							$content[$i]['text'] = $this->cleanText($part['text'], $clean_html_tags);
+						} elseif (($img = $this->parseImagePart($part)) !== null) {
+							// image part (any known shape): rewrite in the anthropic dialect
+							$content[$i] = array('type'=>'image', 'source'=>array('type'=>'base64', 'media_type'=>$img['media_type'], 'data'=>$img['data']));
+						}
+					}
+				} else {
+					$content = $this->cleanText($content, $clean_html_tags);
+				}
+
+				// assistant tool request (normalized shape) -> content blocks with tool_use
+				if (!empty($msg['tool_calls']) && is_array($msg['tool_calls'])) {
+					$blocks = array();
+					if (is_string($content) && $content !== '') {
+						$blocks[] = array('type'=>'text', 'text'=>$content);
+					}
+					foreach ($msg['tool_calls'] as $tc) {
+						if (!is_array($tc) || empty($tc['name'])) continue;
+						$input = isset($tc['args']) ? $tc['args'] : array();
+						if (is_string($input) && $input !== '') {
+							$dec = json_decode($input, true);
+							$input = is_array($dec) ? $dec : array();
+						} elseif (!is_array($input)) {
+							$input = array();
+						}
+						$blocks[] = array(
+							'type' => 'tool_use',
+							'id' => isset($tc['id']) ? (string) $tc['id'] : '',
+							'name' => (string) $tc['name'],
+							'input' => $input,
+						);
+					}
+					if (count($blocks)) $content = $blocks;
+				}
+
+				$api_messages[] = array('role'=>$msg['role'], 'content'=>$content);
+			}
+		}
+		return array('system'=>$system, 'messages'=>$api_messages);
+	}
+
+	/**
 	 * Normalize an Anthropic messages response
 	 *
 	 * @param	array	$decoded	Decoded JSON response
@@ -173,6 +241,7 @@ class AIBridgeConnectorAnthropic extends AIBridgeConnector
 		$text = '';
 		$reasoning = '';
 		$citations = array();
+		$tool_calls = array();
 
 		if (is_array($decoded['content'])) {
 			foreach ($decoded['content'] as $block) {
@@ -187,6 +256,13 @@ class AIBridgeConnectorAnthropic extends AIBridgeConnector
 					}
 				} elseif (isset($block['type']) && $block['type'] == 'thinking') {
 					$reasoning .= ($reasoning !== '' ? "\n" : '').(string) (isset($block['thinking']) ? $block['thinking'] : '');
+				} elseif (isset($block['type']) && $block['type'] == 'tool_use') {
+					// tool call (normalized: id, name, args as array — anthropic input is already one)
+					$tool_calls[] = array(
+						'id' => isset($block['id']) ? (string) $block['id'] : '',
+						'name' => isset($block['name']) ? (string) $block['name'] : '',
+						'args' => (isset($block['input']) && is_array($block['input'])) ? $block['input'] : array(),
+					);
 				}
 			}
 		}
@@ -196,6 +272,7 @@ class AIBridgeConnectorAnthropic extends AIBridgeConnector
 			'text' => $text,
 			'reasoning' => $reasoning,
 			'citations' => array_values(array_unique($citations)),
+			'tool_calls' => $tool_calls,
 			'usage' => array(
 				'in' => isset($decoded['usage']['input_tokens']) ? (int) $decoded['usage']['input_tokens'] : 0,
 				'out' => isset($decoded['usage']['output_tokens']) ? (int) $decoded['usage']['output_tokens'] : 0,

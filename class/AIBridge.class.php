@@ -54,11 +54,27 @@
  *   'text' => string,							// main answer
  *   'reasoning' => string,						// reasoning content when the model provides it
  *   'citations' => array,						// list of urls/labels when the model provides them
+ *   'tool_calls' => array,						// tool requests, normalized: array('id','name','args'=>array)
+ *												// (empty array when the model asked for no tool;
+ *												// finish_reason is 'tool_calls' (openai dialect)
+ *												// or 'tool_use' (anthropic dialect) in that case)
  *   'usage' => array('in'=>int, 'out'=>int),	// token usage
  *   'model' => string, 'provider' => string,	// what actually answered
  *   'ms' => int,								// wall-clock duration
  *   'raw' => array,							// decoded provider response, debug
  * )
+ *
+ * Tool-calling round-trip (since 1.3.0): pass 'tools'/'tool_choice' in $options
+ * (dialect translation is up to you, see INTEGRATION.md), and feed the loop back
+ * with normalized message shapes — connectors translate to their dialect:
+ * \code
+ * // assistant turn that requested tools (echo the tool_calls you received):
+ * array('role'=>'assistant', 'content'=>string, 'tool_calls'=>array(
+ *     array('id'=>'call_1', 'name'=>'dolibarr_list', 'args'=>array('object'=>'invoice')),
+ * )),
+ * // tool result turn (content is payload data: never html-cleaned):
+ * array('role'=>'tool', 'tool_call_id'=>'call_1', 'content'=>string),
+ * \endcode
  */
 
 dol_include_once('/aibridge/lib/aibridge.lib.php');
@@ -71,7 +87,9 @@ class AIBridge
  * @param	string	$provider	Provider code (e.g. 'openai', 'deepseek', 'custom2'...) as configured
  *								in the admin, or '' / null to use the default text model (admin
  *								"Default models" tab, or first active provider when not set)
- * @param	array	$messages	Array of array('role'=>system|user|assistant, 'content'=>string|array of content parts)
+ * @param	array	$messages	Array of array('role'=>system|user|assistant|tool, 'content'=>string|array of content parts);
+ *								assistant turns may carry 'tool_calls' and tool-result turns carry
+ *								'tool_call_id' (see the tool-calling round-trip in the file header)
  * @param	array	$options	Optional: model, system, max_tokens, temperature, top_p, tools, tool_choice,
  *								consumer (telemetry tag), timeout (s), clean_html_tags ('1' default)
  * @return	array				Normalized response (see file header)

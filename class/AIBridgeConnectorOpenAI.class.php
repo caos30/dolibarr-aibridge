@@ -30,7 +30,14 @@ dol_include_once('/aibridge/class/AIBridgeConnector.class.php');
 class AIBridgeConnectorOpenAI extends AIBridgeConnector
 {
 	/**
-	 * Build the messages array with optional system prepended
+	 * Build the messages array with optional system prepended.
+	 *
+	 * Tool-calling round-trip (normalized shape in, OpenAI dialect out):
+	 * - assistant turn requesting tools: array('role'=>'assistant', 'content'=>string,
+	 *   'tool_calls'=>array(array('id'=>.., 'name'=>.., 'args'=>array)))  → serialized with
+	 *   function.arguments as a JSON string (dialect requirement).
+	 * - tool result turn: array('role'=>'tool', 'tool_call_id'=>.., 'content'=>string) → passed
+	 *   through untouched (payload data: never html-cleaned).
 	 *
 	 * @param	array	$messages			Conversation messages
 	 * @param	string	$system				System message ('' to skip)
@@ -46,6 +53,17 @@ class AIBridgeConnectorOpenAI extends AIBridgeConnector
 			foreach ($messages as $msg) {
 				if (!is_array($msg) || empty($msg['role'])) continue;
 				$content = isset($msg['content']) ? $msg['content'] : '';
+
+				// tool result: raw payload, no html cleaning, no content-parts processing
+				if ($msg['role'] == 'tool') {
+					$api_messages[] = array(
+						'role' => 'tool',
+						'tool_call_id' => isset($msg['tool_call_id']) ? (string) $msg['tool_call_id'] : '',
+						'content' => is_string($content) ? $content : json_encode($content),
+					);
+					continue;
+				}
+
 				if (is_array($content)) {
 					foreach ($content as $i => $part) {
 						if (isset($part['text'])) {
@@ -59,7 +77,28 @@ class AIBridgeConnectorOpenAI extends AIBridgeConnector
 				} else {
 					$content = $this->cleanText($content, $clean_html_tags);
 				}
-				$api_messages[] = array('role'=>$msg['role'], 'content'=>$content);
+
+				$api_msg = array('role'=>$msg['role'], 'content'=>$content);
+
+				// assistant tool request: append the dialect-shaped tool_calls
+				if (!empty($msg['tool_calls']) && is_array($msg['tool_calls'])) {
+					$tcs = array();
+					foreach ($msg['tool_calls'] as $tc) {
+						if (!is_array($tc) || empty($tc['name'])) continue;
+						$args = isset($tc['args']) ? $tc['args'] : array();
+						$tcs[] = array(
+							'id' => isset($tc['id']) ? (string) $tc['id'] : '',
+							'type' => 'function',
+							'function' => array(
+								'name' => (string) $tc['name'],
+								'arguments' => is_string($args) ? $args : json_encode($args),
+							),
+						);
+					}
+					if (count($tcs)) $api_msg['tool_calls'] = $tcs;
+				}
+
+				$api_messages[] = $api_msg;
 			}
 		}
 		return $api_messages;
@@ -168,7 +207,7 @@ class AIBridgeConnectorOpenAI extends AIBridgeConnector
 	 * Normalize an OpenAI-dialect chat response
 	 *
 	 * @param	array	$decoded	Decoded JSON response
-	 * @return	array	array('ok','text','reasoning','citations','usage','raw')
+	 * @return	array	array('ok','text','reasoning','citations','tool_calls','usage','raw')
 	 */
 	public function normalize($decoded)
 	{
@@ -177,6 +216,22 @@ class AIBridgeConnectorOpenAI extends AIBridgeConnector
 		$text = isset($msg['content']) ? (string) $msg['content'] : '';
 		$reasoning = '';
 		if (isset($msg['reasoning_content'])) $reasoning = (string) $msg['reasoning_content'];		// deepseek & friends
+
+		// tool calls (normalized: id, name, args as array; arguments JSON string decoded)
+		$tool_calls = array();
+		if (isset($msg['tool_calls']) && is_array($msg['tool_calls'])) {
+			foreach ($msg['tool_calls'] as $tc) {
+				if (!is_array($tc) || empty($tc['function']['name'])) continue;
+				$args = isset($tc['function']['arguments']) ? $tc['function']['arguments'] : '';
+				$args_dec = (is_string($args) && $args !== '') ? json_decode($args, true) : $args;
+				if (!is_array($args_dec)) $args_dec = array();
+				$tool_calls[] = array(
+					'id' => isset($tc['id']) ? (string) $tc['id'] : '',
+					'name' => (string) $tc['function']['name'],
+					'args' => $args_dec,
+				);
+			}
+		}
 
 		// citations: perplexity style (message.citations / search_results) and openai style (message.annotations)
 		$citations = array();
@@ -195,6 +250,7 @@ class AIBridgeConnectorOpenAI extends AIBridgeConnector
 			'text' => $text,
 			'reasoning' => $reasoning,
 			'citations' => array_values(array_unique($citations)),
+			'tool_calls' => $tool_calls,
 			'usage' => array(
 				'in' => isset($decoded['usage']['prompt_tokens']) ? (int) $decoded['usage']['prompt_tokens'] : 0,
 				'out' => isset($decoded['usage']['completion_tokens']) ? (int) $decoded['usage']['completion_tokens'] : 0,

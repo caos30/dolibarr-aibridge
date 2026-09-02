@@ -290,3 +290,22 @@ Mecánica de aviso de actualización (doble superficie, lección de la sesión 3
   ("fal.ai account blocked (no credits): top up at https://fal.ai/dashboard/billing").
   Smoke CLI con el body real de hoy + lang_keys_test PASS. Sin cambios de fachada ni de
   descriptor (sin ciclo re-enable). Pendiente de Sergi: recargar créditos en fal.ai.
+- **2026-09-02 (sesión 7, F2 de P1 tool-calling para assistants)**: prepara el loop de tools
+  del módulo assistants (diseño: `assistants/interaction-with-dolibarr.md` §5; el modelo pide
+  tools, assistants las ejecuta in-process y rellama). Cambios: (1) `normalize()` de AMBOS
+  conectores añade clave aditiva `tool_calls` normalizada (`id`,`name`,`args` array — decode
+  del `arguments` string openai, input de `tool_use` anthropic ya es array; JSON inválido →
+  `array()`); SIEMPRE presente (vacía cuando no hay) — semver-safe; (2) round-trip en
+  `buildMessages()`: acepta assistant con `tool_calls` (serializa a `function.arguments` JSON
+  string en openai / bloques `text`+`tool_use` en anthropic) y `role=>'tool'` con
+  `tool_call_id` (en anthropic → turno user con bloque `tool_result`); los contents de tool
+  results son PAYLOAD: jamás se html-limpian; (3) refactor: loop de mensajes del conector
+  anthropic extraído a `buildMessages()` protected (simétrico al openai, y testeable);
+  (4) **bug preexistente cazado por el test**: el anthropic REEMPLAZABA el system param si
+  llegaba un role system en el historial (ternario sin prefijo `$system.`) — fix concatenando;
+  (5) nuevo `tests/tool_roundtrip_test.php` (determinista, sin red): 26 checks (normalize de
+  ambos dialectos, builders, shapes del loop, simetría normalize→dialect→normalize) — 26/26;
+  lang_keys PASS aibridge y assistants. Contrato público: INTEGRATION.md §4.1 "Tool calling"
+  + docblock del header de AIBridge.class.php (el ejemplo canónico del loop). ChangeLog
+  v1.3.0 [pendiente] (junto a la 1.2.2 sin publicar; version.txt se bumpea al publicar).
+  Sin cambios de fachada rompibles, sin descriptor, sin ciclo re-enable.

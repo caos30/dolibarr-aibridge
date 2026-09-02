@@ -90,6 +90,7 @@ array(
     'text' => string,        // the answer
     'reasoning' => string,   // reasoning content, when the model provides it
     'citations' => array,    // urls/labels, when the model provides them
+    'tool_calls' => array,   // tool requests (since 1.3.0), see below
     'usage' => array('in'=>int, 'out'=>int),
     'model' => string,       // what actually answered
     'provider' => string,
@@ -97,6 +98,45 @@ array(
     'raw' => array,          // decoded provider response (debug; never show to users)
 );
 ```
+
+**Tool calling (since 1.3.0)** — pass `tools` / `tool_choice` in `$options` (declarations in
+YOUR module's preferred dialect; AI-Bridge forwards them untouched, like `temperature`) and
+feed the loop back with NORMALIZED message shapes; each connector translates to its protocol:
+
+```php
+// 1) first call: declare the tools
+$result = AIBridge::chat('', $messages, array('consumer'=>'mymodule', 'tools'=>array(
+    array('type'=>'function', 'function'=>array(
+        'name' => 'dolibarr_list',
+        'description' => 'List business objects of this Dolibarr',
+        'parameters' => array('type'=>'object', 'properties'=>array(
+            'object' => array('type'=>'string', 'enum'=>array('invoice', 'propal', 'order')),
+            'limit' => array('type'=>'integer', 'maximum'=>20),
+        ), 'required'=>array('object')),
+    )),
+)));
+
+// 2) when the model wants a tool, $result['tool_calls'] is a non-empty array of
+//    array('id'=>string, 'name'=>string, 'args'=>array)   (always present, maybe empty)
+if (!empty($result['tool_calls'])) {
+    foreach ($result['tool_calls'] as $tc) {
+        $tool_result = mymodule_execute_tool($tc['name'], $tc['args']); // YOUR logic
+        // 3) append to the conversation history:
+        $messages[] = array('role'=>'assistant', 'content'=>'', 'tool_calls'=>$result['tool_calls']);
+        $messages[] = array('role'=>'tool', 'tool_call_id'=>$tc['id'], 'content'=>json_encode($tool_result));
+    }
+    // 4) call chat() again with the extended history: the model sees the results and answers
+}
+```
+
+Rules:
+- `tool_calls` in the RESPONSE is normalized (`id`, `name`, `args` as array — the OpenAI
+  `arguments` JSON string is decoded for you; invalid JSON degrades to `array()`).
+- Tool-result `content` is payload data: connectors pass it through untouched (no html
+  cleaning). Everything else (user/assistant prose) keeps being cleaned as usual.
+- When tools were requested, `finish_reason` is `'tool_calls'` (openai dialect) or
+  `'tool_use'` (anthropic dialect); checking `!empty($result['tool_calls'])` is enough.
+- Cap your loop (4-6 steps recommended) in YOUR module: the facade does not loop for you.
 
 ### 4.2 `AIBridge::embed($input, $options)`
 
