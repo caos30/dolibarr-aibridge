@@ -334,3 +334,26 @@ Mecánica de aviso de actualización (doble superficie, lección de la sesión 3
   (el shape de system no lo assertiona). PENDIENTE: Sergi corre el probe contra
   deepseek-v4-flash-vision-exp; si el call 2 sale 0, ese modelo no participa del context
   caching (decisión de modelo para conversaciones con tools).
+
+## Sesión 2-sep-2026 (tarde): tolerancia DSML en el conector OpenAI
+
+Contexto: el pivote "code tools" de assistants (dolibarr_code_search/_fetch/_list +
+dolibarr_conf_propose) llevó el tool-loop a producción real y apareció la primera fuga
+DSML en vivo: deepseek-v4-flash-vision-exp emitió `<｜｜DSML｜｜tool_calls>` como texto
+plano en dos situaciones: (1) con el system prompt anunciando tools que el request no
+llevaba (fix en assistants: el prompt solo menciona tools cuando hay declaraciones),
+(2) al agotarse el presupuesto del loop (fix en assistants: nudge en la última ronda +
+MAX_STEPS 5→7), (3) por imitación en contexto al ver su propia fuga previa en el
+historial. Causa (3) es inmune a los fixes del lado consumidor → tolerancia aquí.
+
+Cambio: `AIBridgeConnectorOpenAI::extractDsmlToolCalls()` — cuando `normalize()` no
+encuentra `tool_calls` estructurados y el texto contiene un bloque DSML COMPLETO, lo
+parsea a la forma normalizada (hint `string="true|false"` castea números/bools; invokes
+auto-cerrados sin params soportados), elimina el bloque del texto y devuelve las llamadas
+para que el motor del consumidor las ejecute. Incompletos → se dejan como están. El campo
+estructurado SIEMPRE gana si está presente (impacto cero en proveedores sanos).
+
+Tests: tool_roundtrip_test 41/41 (10 fixtures nuevos, incluidos 2 leaks REALES de
+producción capturados por Sergi). lang_keys PASS. Validación E2E de Sergi: 2-3-sep-26
+(flujo completo de tool-calling en producción con desactivaciones de tools a mitad de
+conversación; el modelo responde correctamente y las llamadas se ejecutan).

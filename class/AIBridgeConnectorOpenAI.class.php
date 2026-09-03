@@ -233,6 +233,17 @@ class AIBridgeConnectorOpenAI extends AIBridgeConnector
 			}
 		}
 
+		// Tolerant fallback for OpenAI-dialect models that emit the tool call as
+		// plain text in their internal DSML dialect (observed on deepseek
+		// experimental models) instead of using the structured tool_calls field.
+		if (empty($tool_calls)) {
+			$dsml = self::extractDsmlToolCalls($text);
+			if (!empty($dsml['tool_calls'])) {
+				$text = $dsml['text'];
+				$tool_calls = $dsml['tool_calls'];
+			}
+		}
+
 		// citations: perplexity style (message.citations / search_results) and openai style (message.annotations)
 		$citations = array();
 		if (isset($msg['citations']) && is_array($msg['citations'])) $citations = $msg['citations'];
@@ -258,6 +269,73 @@ class AIBridgeConnectorOpenAI extends AIBridgeConnector
 			'finish_reason' => isset($decoded['choices'][0]['finish_reason']) ? $decoded['choices'][0]['finish_reason'] : '',
 			'raw' => $decoded,
 		);
+	}
+
+	/**
+	 * Tolerant extraction of tool calls that an OpenAI-dialect model emitted as
+	 * plain text in its internal DSML dialect instead of the structured tool_calls
+	 * field (observed on deepseek experimental models when the request/history
+	 * makes them "want" a tool they cannot call the standard way):
+	 *
+	 *   <｜｜DSML｜｜tool_calls>
+	 *   <｜｜DSML｜｜invoke name="tool_name">
+	 *   <｜｜DSML｜｜parameter name="path" string="true">value</｜｜DSML｜｜parameter>
+	 *   </｜｜DSML｜｜invoke>
+	 *   </｜｜DSML｜｜tool_calls>
+	 *
+	 * (fullwidth ｜, U+FF5C). Best-effort: only COMPLETE blocks are parsed and then
+	 * removed from the text; parameter values are cast by the string="true|false"
+	 * hint (number/bool when false). Self-closing invokes without parameters are
+	 * supported. When the structured tool_calls are already present, or no marker
+	 * is found, the input is returned untouched.
+	 *
+	 * @param	string	$text
+	 * @return	array	array('text'=>string, 'tool_calls'=>array normalized)
+	 */
+	public static function extractDsmlToolCalls($text)
+	{
+		$out = array('text' => is_string($text) ? $text : '', 'tool_calls' => array());
+		if ($out['text'] === '' || strpos($out['text'], '｜DSML｜') === false) return $out;
+
+		if (!preg_match('/<｜｜DSML｜｜tool_calls>(.*?)<\/｜｜DSML｜｜tool_calls>/su', $out['text'], $bm)) return $out;
+		$block = $bm[1];
+
+		$invoke_re = '/<｜｜DSML｜｜invoke\s+name="([^"]*)"\s*\/>|<｜｜DSML｜｜invoke\s+name="([^"]*)">(.*?)<\/｜｜DSML｜｜invoke>/su';
+		if (!preg_match_all($invoke_re, $block, $ims, PREG_SET_ORDER)) return $out;
+
+		$param_re = '/<｜｜DSML｜｜parameter\s+name="([^"]*)"[^>]*>(.*?)<\/｜｜DSML｜｜parameter>/su';
+		$parsed = array();
+		$n = 0;
+		foreach ($ims as $im) {
+			$name = ($im[1] !== '') ? $im[1] : $im[2];
+			if ($name === '') continue;
+			$body = isset($im[3]) ? $im[3] : '';
+			$args = array();
+			if ($body !== '' && preg_match_all($param_re, $body, $pms, PREG_SET_ORDER)) {
+				foreach ($pms as $pm) {
+					$val = $pm[2];
+					if (strpos($pm[0], 'string="false"') !== false) {
+						$trim = trim($val);
+						if (is_numeric($trim)) $val = $trim + 0;
+						elseif ($trim === 'true') $val = true;
+						elseif ($trim === 'false') $val = false;
+						else $val = $trim;
+					}
+					$args[$pm[1]] = $val;
+				}
+			}
+			$n++;
+			$parsed[] = array(
+				'id' => 'dsml_'.$n.'_'.substr(md5($name.serialize($args)), 0, 8),
+				'name' => $name,
+				'args' => $args,
+			);
+		}
+		if (empty($parsed)) return $out;
+
+		$out['text'] = trim(str_replace($bm[0], '', $out['text']));
+		$out['tool_calls'] = $parsed;
+		return $out;
 	}
 
 	/**

@@ -240,6 +240,60 @@ check('garbage entries skipped', count($t) === 3);
 check('missing parameters -> default schema', $t[2] === array('name'=>'no_params', 'description'=>'', 'input_schema'=>array('type'=>'object', 'properties'=>array())));
 
 // ============================================================================
+// DSML tolerance: tool calls leaked as plain text (deepseek experimental models)
+// Real-world fixtures from a live leak on deepseek-v4-flash-vision-exp (2-sep-26).
+// ============================================================================
+echo "== DSML leak tolerance (openai connector) ==\n";
+
+$dsml_one = "Entendido, continúo. Voy a revisar el contexto.\n\n<｜｜DSML｜｜tool_calls>\n"
+	."<｜｜DSML｜｜invoke name=\"dolibarr_code_fetch\">\n"
+	."<｜｜DSML｜｜parameter name=\"path\" string=\"true\">compta/facture/card.php</｜｜DSML｜｜parameter>\n"
+	."<｜｜DSML｜｜parameter name=\"offset\" string=\"false\">160</｜｜DSML｜｜parameter>\n"
+	."<｜｜DSML｜｜parameter name=\"lines\" string=\"false\">20</｜｜DSML｜｜parameter>\n"
+	."</｜｜DSML｜｜invoke>\n"
+	."</｜｜DSML｜｜tool_calls>";
+$d1 = AIBridgeConnectorOpenAI::extractDsmlToolCalls($dsml_one);
+check('leaked block parsed: 1 call', count($d1['tool_calls']) === 1);
+check('leaked call name + string arg', $d1['tool_calls'][0]['name'] === 'dolibarr_code_fetch' && $d1['tool_calls'][0]['args']['path'] === 'compta/facture/card.php');
+check('non-string params cast to numbers', $d1['tool_calls'][0]['args']['offset'] === 160 && $d1['tool_calls'][0]['args']['lines'] === 20);
+check('leaked block removed from text', $d1['text'] === 'Entendido, continúo. Voy a revisar el contexto.');
+check('normalized ids are non-empty', is_string($d1['tool_calls'][0]['id']) && $d1['tool_calls'][0]['id'] !== '');
+
+$dsml_multi = "<｜｜DSML｜｜tool_calls>\n"
+	."<｜｜DSML｜｜invoke name=\"dolibarr_capabilities\"/>\n"
+	."<｜｜DSML｜｜invoke name=\"dolibarr_my_permissions\"></｜｜DSML｜｜invoke>\n"
+	."</｜｜DSML｜｜tool_calls>";
+$d2 = AIBridgeConnectorOpenAI::extractDsmlToolCalls("Continúo.\n".$dsml_multi);
+check('self-closing + empty invokes parsed: 2 calls', count($d2['tool_calls']) === 2
+	&& $d2['tool_calls'][0]['name'] === 'dolibarr_capabilities' && $d2['tool_calls'][0]['args'] === array()
+	&& $d2['tool_calls'][1]['name'] === 'dolibarr_my_permissions');
+
+$d3 = AIBridgeConnectorOpenAI::extractDsmlToolCalls('Plain answer without any leak.');
+check('no marker: text untouched, no calls', $d3 === array('text'=>'Plain answer without any leak.', 'tool_calls'=>array()));
+
+$d4 = AIBridgeConnectorOpenAI::extractDsmlToolCalls("<｜｜DSML｜｜tool_calls>\ntruncated block without closing");
+check('incomplete block left untouched', $d4['tool_calls'] === array());
+
+// integration through normalize(): a provider response whose content carries the leak
+$openai = new AIBridgeConnectorOpenAI();
+$decoded = array('choices'=>array(0=>array('message'=>array(
+	'role'=>'assistant',
+	'content'=>$dsml_one,
+	'reasoning_content'=>'planning text',
+), 'finish_reason'=>'stop')), 'usage'=>array('prompt_tokens'=>10, 'completion_tokens'=>5));
+$norm = $openai->normalize($decoded);
+check('normalize() converts leaked text into structured tool_calls', count($norm['tool_calls']) === 1 && $norm['tool_calls'][0]['name'] === 'dolibarr_code_fetch');
+check('normalize() cleans the text', $norm['text'] === 'Entendido, continúo. Voy a revisar el contexto.');
+
+$decoded_struct = array('choices'=>array(0=>array('message'=>array(
+	'role'=>'assistant',
+	'content'=>$dsml_one,
+	'tool_calls'=>array(array('id'=>'real_1', 'type'=>'function', 'function'=>array('name'=>'dolibarr_get', 'arguments'=>'{"id":7}'))),
+), 'finish_reason'=>'tool_calls')), 'usage'=>array());
+$norm_struct = $openai->normalize($decoded_struct);
+check('structured field wins over DSML text', count($norm_struct['tool_calls']) === 1 && $norm_struct['tool_calls'][0]['id'] === 'real_1');
+
+// ============================================================================
 // Result
 // ============================================================================
 echo "\n".$checks." checks, ".count($failures)." failures\n";
