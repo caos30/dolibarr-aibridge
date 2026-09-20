@@ -212,24 +212,35 @@ Related: `AIBridge::listModels($provider)` (raw list, live or db), `AIBridge::ge
 
 ## 6. Declaring the dependency
 
-Descriptor (hard dependency — activation of your module is blocked until AI-Bridge is on):
+**Choose the style that matches your module** (decision D1 of the ecosystem):
+
+- **Hard dependency** (`depends`) only when AI is ESSENTIAL for EVERY activity of your module
+  (all its features break without AI). Activation of your module is then blocked until
+  AI-Bridge is on. This is what the AI-centric modules do (Assistants, AI Writer):
 
 ```php
 $this->depends = array('modAibridge');	// in your modYourModule constructor
 ```
 
-Runtime soft check (compatible with Dolibarr 15+):
+- **Soft check** when your module keeps non-AI features working without AI-Bridge (the
+  recommended default). No `depends`; gate your AI features at runtime and degrade with a
+  clear admin message; AI-less features stay fully functional (this is what TicketPlus does —
+  its public HelpDesk works with AI-Bridge off):
 
 ```php
 $ai_available = false;
 if (!empty($conf->aibridge->enabled)) {
-    dol_include_once('/aibridge/class/AIBridge.class.php');
-    if (class_exists('AIBridge')) $ai_available = AIBridge::defaultModel('chat')['ok'];
+	dol_include_once('/aibridge/class/AIBridge.class.php');
+	if (class_exists('AIBridge')) $ai_available = AIBridge::defaultModel('chat')['ok'];
 }
 if (!$ai_available) {
-    // hide/disable your AI features with a message: "requires AI-Bridge with a connected provider"
+	// hide/disable your AI features with a message: "requires AI-Bridge with a connected provider"
 }
 ```
+
+Consumers of optional AI primitives should also guard with `method_exists('AIBridge', 'emb_similarity')`
+style checks when they ship before the AI-Bridge release that introduced them (Dolistore
+installs can mix versions).
 
 ## 7. Migration of existing installs (key importer)
 

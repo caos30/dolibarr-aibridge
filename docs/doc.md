@@ -374,3 +374,11 @@ preservadas, top-N, caminos de error). lang_keys PASS, tool_roundtrip 41/41. Pri
 consumidor: ticketplus v23.2 F5 vía `method_exists` + fallback local (compat versiones
 Dolistore). Sin bump de version.txt (1.3.0 sigue pendiente de publicación; las primitivas
 van dentro de esa release).
+
+Sesión 20-sep (tarde, F6 de ticketplus): INTEGRATION.md §6 ampliado con la regla D1
+del ecosistema (depends dura SOLO si la IA es esencial para TODA actividad del módulo
+— Assistants/AIWriter — vs soft-check con features no-AI vivas — TicketPlus), más el
+patrón method_exists para primitivas opcionales en installs Dolistore con versiones
+mezcladas. Repo AIBridge creado en Gitea (Dolibarr/AIBridge, privado) — Gitea queda
+como interno; publicación abierta en GitHub pospuesta hasta cerrar la refactor de los
+3 consumidores (plan de Sergi: anuncio conjunto).
