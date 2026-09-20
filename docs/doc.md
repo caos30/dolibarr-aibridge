@@ -39,6 +39,7 @@ Posicionamiento (§19.4.5 de assistants/doc.md): sin compat con el AI nativo v24
 | D17 | **Importador de keys** de otros módulos IA de la instancia (transición suave): detecta consts ASSISTANTS_{CODE}_API_KEY, AIWRITER_{CODE}_API_KEY (autodescifradas por sufijo _KEY) y TICKETPLUS_MODULE_SETT_AI_01 (deobfuscación legacy sk-, autoinversa) cuyos presets existan y NO estén ya conectados; importa con un clic (upsert + sync + activate) y JAMÁS modifica las consts origen. UI en config.php (sección "Import API keys from other modules", un botón por fila, clave masked). Hallazgo: aiwriter.class.php:71 lee ASSISTANTS_OPENAI_API_KEY por un copy-paste (bug de aiwriter, no nuestro) |
 | D18 | **Doc 100% AI-friendly**: `INTEGRATION.md` en raíz = contrato público para consumidores (3 estilos de integración, verbos, dependencia `depends=array('modAibridge')`, importador, semver) escrito para agentes IA y humanos; y patrón nuevo: **AGENTS.md en TODOS los módulos Imasdeweb en adelante** (el de aibridge es el primero) con reglas duras, mapa, verificación y git del módulo |
 | D19 | **Directorio `tests/` por módulo** con tests deterministas SIN dependencias (no PHPUnit/DB/bootstrap, solo `php`): primero `lang_keys_test.php` — consistencia i18n: mismas claves que en_US en todos los locales, sin claves muertas/renombradas, sin duplicadas, y placeholders (%s/%d/%1$s/{n}) idénticos por clave. Origen: typo real it_IT (`AIBridgeDefSourceShowing`) detectado de chiripa en sesión 4. El script es GENÉRICO (`php tests/lang_keys_test.php [otro-módulo]`, autodescubiertos grupos *.lang): copiar el dir a otros módulos sin editar. Patrón a extender al resto de módulos Imasdeweb. Estado día 1: aibridge/assistants/aiwriter PASS; ticketplus FAIL (33 errores: `ticketplus_RS_{Solved,Open}` duplicados en TODOS los locales + 4-5 desync por locale → arreglar en su repo) |
+| D20 | **Primitivas de similitud de vectores en la fachada** (revisión de D15, que lo rechazaba "por ahora"; idea de Sergi durante F5 de ticketplus): `AIBridge::emb_similarity($v1,$v2,$metric='cosine')` → `{ok,sim,error}` y `AIBridge::emb_most_similar($vector,$candidates,$metric,$top=0)` → `{ok,results:[{i,sim}] desc}` (claves de los candidatos preservadas en `i`). Math pura sin red/DB/entity — son el par canónico de cualquier consumidor de embeddings y así cada módulo no copia/depreca su propio coseno. Frontera INTACTA: chunking, hashes, escaneo SQL paginado y persistencia de vectores siguen SIENDO del consumidor (aibridge no es vector-store). Fallos normalizados (nunca null/excepción): métrica desconocida, vector no-array/vacío, dims distintas (¡modelos mezclados!), magnitud cero. Primer consumidor: ticketplus v23.2 F5 (con guard `method_exists` + fallback local propio mientras convivan versiones en Dolistore). Métricas futuras (dot, euclidean…) = añadido sin break (el parámetro ya existe) |
 
 Regla de oro añadida en implementación: si `/models` responde 401/403 NO se cae al catálogo
 fallback (la validación de la key es la garantía del guardado). Fallback solo para 404/5xx/red.
@@ -357,3 +358,19 @@ Tests: tool_roundtrip_test 41/41 (10 fixtures nuevos, incluidos 2 leaks REALES d
 producción capturados por Sergi). lang_keys PASS. Validación E2E de Sergi: 2-3-sep-26
 (flujo completo de tool-calling en producción con desactivaciones de tools a mitad de
 conversación; el modelo responde correctamente y las llamadas se ejecutan).
+
+## Sesión 20-sep-2026: primitivas emb_* en la fachada (D20)
+
+Contexto: F5 de ticketplus (swap de sus productores/consumidores de embeddings E1–E8 a la
+fachada). Sergi plantea que la similitud entre vectores —la operación canónica de cualquier
+RAG— se sirva desde aquí en vez de que cada módulo copie su coseno. D15 lo había rechazado
+"por ahora"; se revisa como D20 (arriba).
+
+Cambios: `AIBridge::emb_similarity()` y `AIBridge::emb_most_similar()` (math pura, sin
+red/DB; `{ok,...}` normalizado, fallos descriptivos en vez de null silencioso) + helper
+protegido `vectorMagnitude()`. Contrato: INTEGRATION.md §4.3 nuevo (renumerada image a
+§4.4). Tests: `tests/emb_math_test.php` 26/26 (geometrías conocidas, ranking, claves
+preservadas, top-N, caminos de error). lang_keys PASS, tool_roundtrip 41/41. Primer
+consumidor: ticketplus v23.2 F5 vía `method_exists` + fallback local (compat versiones
+Dolistore). Sin bump de version.txt (1.3.0 sigue pendiente de publicación; las primitivas
+van dentro de esa release).

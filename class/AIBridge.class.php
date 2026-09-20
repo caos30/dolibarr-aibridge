@@ -228,6 +228,77 @@ class AIBridge
 	}
 
 	/**
+	 * Similarity between two embedding vectors (pure math, no network, no database).
+	 * Every RAG consumer ends up comparing vectors: this is the shared primitive so
+	 * each module does not ship (and debug) its own copy (decision D20).
+	 *
+	 * @param	array	$v1			First vector (array of floats)
+	 * @param	array	$v2			Second vector (array of floats)
+	 * @param	string	$metric		'cosine' (the only metric for now)
+	 * @return	array				array('ok'=>bool, 'sim'=>float, 'error'=>string)
+	 *								fails (ok=false) on unknown metric, non-array/empty
+	 *								vectors, dimension mismatch or zero magnitude
+	 */
+	public static function emb_similarity($v1, $v2, $metric = 'cosine')
+	{
+		if ($metric !== 'cosine') return array('ok'=>false, 'sim'=>0.0, 'error'=>'AIBridge: unknown metric "'.$metric.'" (supported: cosine)');
+		if (!is_array($v1) || !count($v1) || !is_array($v2) || !count($v2)) {
+			return array('ok'=>false, 'sim'=>0.0, 'error'=>'AIBridge: vectors must be non-empty arrays of numbers');
+		}
+		if (count($v1) != count($v2)) {
+			return array('ok'=>false, 'sim'=>0.0, 'error'=>'AIBridge: vectors have different dimensions ('.count($v1).' vs '.count($v2).')');
+		}
+
+		$dot = 0.0;
+		foreach ($v1 as $k => $x) {
+			if (!isset($v2[$k])) return array('ok'=>false, 'sim'=>0.0, 'error'=>'AIBridge: non-numeric vector component');
+			$dot += $x * $v2[$k];
+		}
+		$mag1 = self::vectorMagnitude($v1);
+		$mag2 = self::vectorMagnitude($v2);
+		if ($mag1 == 0.0 || $mag2 == 0.0) {
+			return array('ok'=>false, 'sim'=>0.0, 'error'=>'AIBridge: zero-magnitude vector is not comparable');
+		}
+
+		return array('ok'=>true, 'sim'=>(float) ($dot / ($mag1 * $mag2)), 'error'=>'');
+	}
+
+	/**
+	 * Rank a set of candidate embedding vectors by similarity to a reference vector
+	 * (pure math, no network, no database). Returns every candidate with its score,
+	 * best first; keys of $candidates are preserved in 'i' so the caller can map the
+	 * results back to its own rows (article id, chunk id...). Grouping/semantic
+	 * top-N is the consumer's business; this is just the ranking primitive.
+	 *
+	 * @param	array	$vector			Reference vector (array of floats)
+	 * @param	array	$candidates		Array of vectors (list or map; keys kept in results)
+	 * @param	string	$metric			'cosine' (the only metric for now)
+	 * @param	int		$top			Keep only the first N results (0 = keep all)
+	 * @return	array					array('ok'=>bool, 'results'=>array of array('i'=>key, 'sim'=>float), 'error'=>string)
+	 *									fails (ok=false) when $vector or any candidate is not
+	 *									comparable (see emb_similarity); empty $candidates is ok
+	 */
+	public static function emb_most_similar($vector, $candidates, $metric = 'cosine', $top = 0)
+	{
+		if (!is_array($candidates)) $candidates = array();
+
+		$results = array();
+		foreach ($candidates as $i => $cand) {
+			$sim = self::emb_similarity($vector, $cand, $metric);
+			if (!$sim['ok']) return array('ok'=>false, 'results'=>array(), 'error'=>'candidate "'.$i.'": '.$sim['error']);
+			$results[] = array('i'=>$i, 'sim'=>$sim['sim']);
+		}
+
+		usort($results, function ($a, $b) {
+			if ($a['sim'] == $b['sim']) return 0;
+			return $a['sim'] > $b['sim'] ? -1 : 1;
+		});
+
+		if ($top > 0) $results = array_slice($results, 0, (int) $top);
+		return array('ok'=>true, 'results'=>$results, 'error'=>'');
+	}
+
+	/**
 	 * List usable models across active providers, to build pickers
 	 * ("which models can I use?"). Flat list, one entry per provider+model.
 	 *
@@ -351,6 +422,19 @@ class AIBridge
 		$def = aibridge_get_effective_default($db, $verb);
 		if (!count($def)) return array('ok'=>false, 'provider'=>'', 'model'=>'', 'source'=>'');
 		return array('ok'=>true, 'provider'=>$def['provider'], 'model'=>$def['model'], 'source'=>$def['source']);
+	}
+
+	/**
+	 * Euclidean magnitude of a vector (helper for the emb_* primitives)
+	 *
+	 * @param	array	$vector		Vector (array of numbers)
+	 * @return	float
+	 */
+	protected static function vectorMagnitude($vector)
+	{
+		$sum = 0.0;
+		foreach ($vector as $x) $sum += $x * $x;
+		return sqrt($sum);
 	}
 
 	/**

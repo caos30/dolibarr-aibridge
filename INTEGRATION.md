@@ -151,12 +151,35 @@ if ($result['ok']) {
 ```
 
 Rules of thumb:
-- Cosine similarity and chunking are YOUR module's concern (AI-Bridge is connectivity, not math).
+- Chunking and storage remain YOUR module's concern (AI-Bridge is connectivity, not a vector
+  database); for the math itself see the `emb_*` helpers below.
 - Store the model id next to your vectors: vectors from different models are NOT comparable.
 - The admin must mark an embeddings model as usable on the provider card (they are hidden
   after sync by default).
 
-### 4.3 `AIBridge::image($provider, $prompt, $options)`
+### 4.3 `AIBridge::emb_similarity($v1, $v2, $metric)` / `AIBridge::emb_most_similar($vector, $candidates, $metric, $top)`
+
+Pure vector math on top of `embed()` results — the primitives every RAG consumer needs, so each
+module does not ship (and debug) its own copy. No network, no database.
+
+```php
+$r = AIBridge::emb_similarity($queryVector, $storedVector);	// 'cosine' is the default metric
+if ($r['ok']) {
+	$score = $r['sim'];		// float, range -1..1
+}
+
+$r = AIBridge::emb_most_similar($queryVector, $candidates, 'cosine', 5);
+// $candidates: array of vectors (list or map). $top: keep only the first N (0 = all).
+// $r['results'] = array of array('i'=> <original key of the candidate>, 'sim'=> float), best first.
+// Grouping by article/document, minimum thresholds and semantic top-N stay in YOUR module:
+// this is just the ranking.
+```
+
+Both return the normalized shape (`ok`, `error`) and never throw. They fail with `ok=false` on
+unknown metric, non-array/empty vectors, dimension mismatch (vectors of different models!) or
+zero magnitude — more diagnostic than a silent `null`.
+
+### 4.4 `AIBridge::image($provider, $prompt, $options)`
 
 Image generation (fal.ai plugin). `$provider`: `'falai'` or `''` for default.
 `$options`: `model`, `aspect`, `consumer`, `timeout`.
