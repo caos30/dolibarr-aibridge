@@ -65,8 +65,10 @@ $deleted = aibridge_clean_old_calls($db);
 $f_provider = GETPOST('f_provider', 'aZ09');
 $limit = (int) GETPOST('limit', 'int');
 if ($limit <= 0) $limit = 200;
+$sortfield = GETPOST('sortfield', 'aZ09');
+$sortorder = GETPOST('sortorder', 'aZ09');
 
-$calls = aibridge_get_calls($db, $limit, $f_provider, '');
+$calls = aibridge_get_calls($db, $limit, $f_provider, '', $sortfield, $sortorder);
 
 $help_url = '';
 $title = $langs->trans('Module570019Name').' - '.$langs->trans('AIBridgeCalls');
@@ -75,7 +77,7 @@ llxHeader('', $title, $help_url);
 // = section header: module setup title + back to the modules list
 
 $linkback = '<a href="'.DOL_URL_ROOT.'/admin/modules.php">'.$langs->trans('BackToModuleList').'</a>';
-print load_fiche_titre($langs->trans('AIBridgeSetup'), $linkback, 'title_setup');
+print load_fiche_titre($langs->trans('AIBridgeSetup'), $linkback, 'aibridge_color.png@aibridge');
 
 $head = aibridge_admin_prepare_head();
 print dol_get_fiche_head($head, 'calls', $title, -1, 'aibridge@aibridge');
@@ -129,6 +131,11 @@ print '</form><br>';
 
 // == table
 
+// sort link helper for the sortable column(s), carrying the current filters
+$list_args = '?limit='.$limit.($f_provider !== '' ? '&f_provider='.urlencode($f_provider) : '');
+$fr_sort_href = $_SERVER['PHP_SELF'].$list_args.'&sortfield=finish_reason&sortorder='
+	.($sortfield == 'finish_reason' && strtolower($sortorder) == 'asc' ? 'desc' : 'asc');
+
 print '<div class="div-table-responsive-no-min">';
 print '<table class="noborder centpercent">';
 print '<tr class="liste_titre">';
@@ -139,14 +146,17 @@ print '<th>'.$langs->trans('Provider').'</th>';
 print '<th>'.$langs->trans('AIBridgeModel').'</th>';
 print '<th class="right">ms</th>';
 print '<th class="right">'.$langs->trans('AIBridgeTokens').'</th>';
+print '<th><a class="liste_titre" href="'.dol_escape_htmltag($fr_sort_href).'" title="'.dol_escape_htmltag($langs->trans('AIBridgeFinishReasonHelp')).'">'
+	.$langs->trans('AIBridgeFinishReason').($sortfield == 'finish_reason' ? ($sortorder == 'asc' ? ' ↑' : ' ↓') : '').'</a></th>';
 print '<th>endpoint</th>';
 print '</tr>';
 
 if (!count($calls)) {
-	print '<tr class="oddeven"><td colspan="8"><span class="opacitymedium">'.$langs->trans('NoRecordFound').'</span></td></tr>';
+	print '<tr class="oddeven"><td colspan="9"><span class="opacitymedium">'.$langs->trans('NoRecordFound').'</span></td></tr>';
 }
 
 foreach ($calls as $c) {
+	$fr = $c['finish_reason'];
 	print '<tr class="oddeven">';
 	print '<td class="nowraponall">'.dol_print_date($c['ts1'], '%Y-%m-%d %H:%M:%S').'</td>';
 	print '<td>'.dol_escape_htmltag($c['user']).'</td>';
@@ -155,6 +165,9 @@ foreach ($calls as $c) {
 	print '<td>'.dol_escape_htmltag($c['model']).'</td>';
 	print '<td class="right'.($c['ms'] > 30000 ? ' warning' : '').'">'.(int) $c['ms'].'</td>';
 	print '<td class="right nowraponall"><span class="opacitymedium">in</span> '.(int) $c['input_tokens'].' · <span class="opacitymedium">out</span> '.(int) $c['output_tokens'].'</td>';
+	// 'length' / 'max_tokens' = the provider cut the answer (output budget): audit signal, highlighted
+	print '<td class="nowraponall'.(in_array($fr, array('length', 'max_tokens')) ? ' warning' : '').'">'
+		.($fr !== '' ? dol_escape_htmltag($fr) : '<span class="opacitymedium">-</span>').'</td>';
 	print '<td><details><summary class="opacitymedium">...</summary>';
 	print '<div><strong>'.dol_escape_htmltag($c['endpoint']).'</strong></div>';
 	if ($c['parameters'] !== '') print '<pre class="dolripples datasuccessp">'.dol_escape_htmltag($c['parameters']).'</pre>';

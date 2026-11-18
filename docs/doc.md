@@ -41,6 +41,9 @@ Posicionamiento (§19.4.5 de assistants/doc.md): sin compat con el AI nativo v24
 | D19 | **Directorio `tests/` por módulo** con tests deterministas SIN dependencias (no PHPUnit/DB/bootstrap, solo `php`): primero `lang_keys_test.php` — consistencia i18n: mismas claves que en_US en todos los locales, sin claves muertas/renombradas, sin duplicadas, y placeholders (%s/%d/%1$s/{n}) idénticos por clave. Origen: typo real it_IT (`AIBridgeDefSourceShowing`) detectado de chiripa en sesión 4. El script es GENÉRICO (`php tests/lang_keys_test.php [otro-módulo]`, autodescubiertos grupos *.lang): copiar el dir a otros módulos sin editar. Patrón a extender al resto de módulos Imasdeweb. Estado día 1: aibridge/assistants/aiwriter PASS; ticketplus FAIL (33 errores: `ticketplus_RS_{Solved,Open}` duplicados en TODOS los locales + 4-5 desync por locale → arreglar en su repo) |
 | D20 | **Primitivas de similitud de vectores en la fachada** (revisión de D15, que lo rechazaba "por ahora"; idea de Sergi durante F5 de ticketplus): `AIBridge::emb_similarity($v1,$v2,$metric='cosine')` → `{ok,sim,error}` y `AIBridge::emb_most_similar($vector,$candidates,$metric,$top=0)` → `{ok,results:[{i,sim}] desc}` (claves de los candidatos preservadas en `i`). Math pura sin red/DB/entity — son el par canónico de cualquier consumidor de embeddings y así cada módulo no copia/depreca su propio coseno. Frontera INTACTA: chunking, hashes, escaneo SQL paginado y persistencia de vectores siguen SIENDO del consumidor (aibridge no es vector-store). Fallos normalizados (nunca null/excepción): métrica desconocida, vector no-array/vacío, dims distintas (¡modelos mezclados!), magnitud cero. Primer consumidor: ticketplus v23.2 F5 (con guard `method_exists` + fallback local propio mientras convivan versiones en Dolistore). Métricas futuras (dot, euclidean…) = añadido sin break (el parámetro ya existe) |
 
+| D21 | **`max_tokens` = guía blanda, JAMÁS poda del proveedor** (propuesta de Sergi, sesión 23-sep-2026, tras ver respuestas cortadas a media palabra): los modelos reasoning gastan su reasoning DENTRO del presupuesto de `max_tokens`, así que el cap duro corta la respuesta visible (o la vacía con presupuestos pequeños) — caso real: resumen de intención de ticketplus truncado con `output_tokens=300` exactos y finish_reason=length en telemetría. `AIBridge::chat()` convierte el valor pedido en instrucción de palabras (~1.5 tokens/palabra, floor 20) fusionada en `system` (determinista por valor → prompt-cache sigue dando hit) y hace `unset` del parámetro: la llamada sale SIN cap de salida; Anthropic sigue con su 4096 obligatorio (protocolo). Helper puro `AIBridge::softMaxTokens()` testeable offline. `finish_reason` (ya devuelto por ambos conectores) ahora documentado en cabecera de fachada + INTEGRATION.md. Consumidores que quieran respuestas cortas lo refuerzan por prompt (el valor del setting pasa a ser aproximado, sin poda posible) |
+| D22 | **Import usable por type servido + onboarding del proveedor** (Sergi, 18-nov-2026, banco QA dolibarr24): la regla de import anterior agrupaba por "no-conversation" en vez de por "sin verbo" (D12) y mandaba a usable=0/visible=0 a embeddings, que SÍ tiene verbo desde el principio. Prueba del dead-end: el propio autor conectó la key de Mistral, defaults.php dijo "no hay proveedor activo con modelos utilizables" y no había NI PISTA del flujo oculto (ficha → mostrar ocultos → marcar usable → Grabar). Ahora: (1) `aibridge_served_types()` = {conversation, embeddings, image-gen} — los modelos NUEVOS de estos types se importan usable+visible (zero-config real); 'other'/desconocido sigue inerte (D12 intacto); el sync PRESERVA decisiones manuales de filas existentes como siempre. (2) Aviso verde PERSISTENTE (div inline, no flash de sesión) tras conectar/rekey con modelos importados/activados + enlace directo a la tabla de modelos pidiendo desactivar lo que no se vaya a usar (config.php tras alta y provider.php tras rekey). (3) Activar/ocultar EN BLOQUE por type en la ficha (arregla installs pre-D22 y deshace errores sin marcar 60 checkboxes; NO retro-activa nada en silencio en upgrades — el admin decide). (4) Empty-state de defaults.php con enlaces directos a las fichas de proveedores activos (showall). Visible sigue siendo solo-display de la ficha (ningún picker la consulta) |
+
 Regla de oro añadida en implementación: si `/models` responde 401/403 NO se cae al catálogo
 fallback (la validación de la key es la garantía del guardado). Fallback solo para 404/5xx/red.
 
@@ -81,9 +84,12 @@ model, provider, ms, raw}`. Payload mínimo + retry degradado ante 4xx de parám
 gpt-5/temperature, haiku/max_tokens). Telemetría: insert antes de la llamada, update al terminar
 (patrón assistants), con tag `consumer` del módulo llamante.
 
-Modelos: al sincronizar, tipos no-conversación (embeddings/whisper/tts/...) se importan con
-usable=0/visible=0 (se muestran con "mostrar ocultos"). El sync preserva usable/visible/caps
-manuales de modelos existentes y borra los desaparecidos (solo syncs live).
+Modelos: al sincronizar, los types con verbo servido (`aibridge_served_types()`: conversation,
+embeddings, image-gen) se importan usable=1/visible=1 (D22); familias sin verbo (other,
+desconocidas) siguen inertes con usable=0/visible=0 (D12, visibles con "mostrar ocultos").
+El sync preserva usable/visible/caps manuales de modelos existentes y borra los desaparecidos
+(solo syncs live). La ficha tiene activar/ocultar EN BLOQUE por type y el aviso verde de
+onboarding tras conectar apunta a la tabla de modelos para desactivar lo que no se vaya a usar.
 
 Admin: las 5 páginas (config, provider, tester, calls, changelog) comparten la cabecera estándar
 de sección `load_fiche_titre($langs->trans('AIBridgeSetup'), $linkback→/admin/modules.php,
@@ -382,3 +388,63 @@ patrón method_exists para primitivas opcionales en installs Dolistore con versi
 mezcladas. Repo AIBridge creado en Gitea (Dolibarr/AIBridge, privado) — Gitea queda
 como interno; publicación abierta en GitHub pospuesta hasta cerrar la refactor de los
 3 consumidores (plan de Sergi: anuncio conjunto).
+
+## Sesión 23-sep-2026: max_tokens como guía blanda (D21)
+
+Síntoma real en ticketplus: el resumen de intención de la ficha de ticket llegaba truncado
+a media palabra (`{"summary":"...me expliqu`). Causa: deepseek-flash (reasoning) gasta el
+reasoning DENTRO del presupuesto `max_tokens=300` del consumidor — telemetría: 300 output
+EXACTOS, `finish_reason=length`, content cortado. La misma poda afectaba al chat del bot
+HelpDesk (default 300). assistants/aiwriter no envían el parámetro: no expuestos.
+
+Implementación de la propuesta de Sergi en la fachada: `chat()` → `softMaxTokens()`
+(instrucción "≈N palabras" fusionada en `system`, `unset` del parámetro; Anthropic conserva
+su 4096 obligatorio). 6 checks CLI del helper + suite completa verde (emb 26/26,
+tool_roundtrip 41/41, lang_keys PASS). `finish_reason` ya existía en ambos conectores: se
+documenta en la cabecera de la fachada e INTEGRATION.md (D3 gratis). Consumidor: ticketplus
+conserva su max_tokens=300 del resumen (ahora guía aproximada ≈200 palabras) y el setting del
+bot pasa a "aproximado" (label actualizado en 8 locales, lang_keys PASS). Sin bump de
+version.txt (dentro de la 1.3.0 pendiente).
+
+Mismo día, continuación: telemetría de finish_reason (petición de Sergi, auditoría). Nueva
+columna `llx_aibridge_calls.finish_reason varchar(32)` (schema + migración idempotente en
+init() con el patrón probe/ALTER de las logos, + backfill best-effort `aibridge_backfill_finish_reason()`
+que decodifica cuerpos legacy HTML-escapados/truncados). Ambos conectores pasan el
+finish_reason normalizado a `aibridge_log_call_end()` (7º parámetro opcional, sin break).
+`admin/calls.php`: columna nueva ORDENABLE (whitelist de orden en `aibridge_get_calls()`),
+cortes length/max_tokens resaltados con la clase warning, 2 lang keys × 7 locales. Migración
+ejecutada a mano por CLI en la instancia (Sergi ve la columna sin re-activar; el ciclo
+disable/re-enable futuro la encuentra idempotente).
+
+## Sesión 18-nov-2026: import usable por type servido + onboarding (D22) — el repo pasa a dolibarr24
+
+Contexto: banco QA dolibarr24. Sergi activó la key de Mistral y defaults.php decía "no hay
+proveedor activo con modelos utilizables" para embeddings: la regla de import agrupaba por
+"no-conversation" en vez de por "sin verbo" (D12), ocultando modelos que SÍ tienen verbo. El
+propio autor no encontró el flujo de activación a solas. Además, aclaración de Sergi: el
+módulo NUNCA se publicó en Dolistore ni se desplegó en producción (el bloque "v 23.0.0" era
+dev, no release) → **debut Dolistore = 24.0.0 sobre dolibarr24**.
+
+- **D22** (ver fila): served types importan usable+visible; 'other' inerte; aviso verde
+  persistente tras conectar; bulk activar/ocultar por type; empty-state de defaults con
+  enlaces a fichas. `visible` sigue siendo solo-display de la ficha (ningún picker la lee).
+- **Cambios**: lib/aibridge.lib.php (aibridge_model_types/aibridge_served_types + regla de
+  import), lib/aibridge_admin.lib.php (aibridge_onboarding_notice), admin/provider.php
+  (acción bulktype + caja + ancla #aibridge_models), admin/config.php (caja en connect y
+  rekey), admin/defaults.php (hint accionable), langs ×7 (8 claves nuevas: ConnectedReview,
+  ReviewModels, BulkType/Activate/Hide/Done, ErrBulkType, DefActivateHint), INTEGRATION.md
+  (contrato embed actualizado), version.txt 23.0.0→24.0.0, ChangeLog: bloque renombrado a
+  "v 24.0.0" (nunca fue release) + línea D22.
+- **Migración de repo** (política nueva de Sergi, 18-nov-2026): UNA sola versión viva por
+  módulo, SIEMPRE en el major más nuevo. El .git de aibridge se movió de dolibarr23 →
+  dolibarr24 (backups en /tmp/opencode/aibridge-gitmove/). dolibarr23 queda congelado como
+  deployment SIN .git, byte-exact a su estado previo (verificado con diff completo 23↔24:
+  solo difieren los 12 ficheros D22).
+- **Verificación E2E** (dolibarr24, verificado en navegador): stub OpenAI-compatible local
+  (php -S :8099, /models con 2 chat + 2 embed + 1 'guard'→other) → alta como proveedor
+  custom → sync live OK → embeds importados usable=1/visible=1 y guard usable=0 (regla
+  nueva visible en BD), caja verde "Conectado con Stub QA: 5 modelos importados, 4 listos
+  para usar" con enlace directo, bulk-hide embeddings → desaparecen del picker de defaults
+  y usable=0 en BD, bulk-activate → vuelven. Empty-state de "Generación de imágenes" con
+  enlaces a Mistral AI y Stub QA. Limpieza: proveedor stub eliminado con confirmación.
+  lang_keys_test PASS (7 locales), php -l verde en los 5 PHP tocados.

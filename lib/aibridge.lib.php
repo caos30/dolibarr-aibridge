@@ -814,6 +814,29 @@ function aibridge_caps_heuristic($model)
 }
 
 /**
+ * The canonical model types (decision D12): the three served by facade verbs plus
+ * 'other' for verb-less families, kept inert until a verb serves them.
+ *
+ * @return	string[]
+ */
+function aibridge_model_types()
+{
+	return array('conversation', 'embeddings', 'image-gen', 'other');
+}
+
+/**
+ * Model types that map to a facade verb today (chat/embed/image). New models of these
+ * types are imported usable+visible so zero-config consumers work right away (decision
+ * D22); the rest ('other', unknown) stay inert until a verb exists (decision D12).
+ *
+ * @return	string[]
+ */
+function aibridge_served_types()
+{
+	return array('conversation', 'embeddings', 'image-gen');
+}
+
+/**
  * Synchronize the models of a provider:
  * - live list via GET /models when the protocol allows it (validation of the key),
  * - fallback to the preset catalog when the endpoint can't list models,
@@ -909,8 +932,11 @@ function aibridge_sync_models($db, $prov, $key = null)
 			if ($existing[$model_id]['endpoint'] === '' && $endpoint !== '') $sets['endpoint'] = $endpoint;
 			if (count($sets)) aibridge_update_model($db, $existing[$model_id]['rowid'], $prov['rowid'], $sets);
 		} else {
-			// new model: non-conversation families are imported but not usable/visible by default
-			$usable = ($type == 'conversation') ? 1 : 0;
+			// new model: types served by a facade verb start usable+visible so zero-config
+			// consumers work right away (decision D22); verb-less families (other, unknown)
+			// stay inert until a verb exists (decision D12). The admin can change both flags
+			// afterwards; the sync preserves manual decisions on existing rows.
+			$usable = in_array($type, aibridge_served_types()) ? 1 : 0;
 			$visible = $usable;
 			$sql = "INSERT INTO ".MAIN_DB_PREFIX."aibridge_models"
 				." (entity, fk_provider, model, type, usable, visible, vision, reasoning, web_search, context, max_output, price_in, price_out, endpoint, caps_source, datec)"
@@ -1047,15 +1073,16 @@ function aibridge_log_call_start($db, $provider, $model, $endpoint, $params, $co
 /**
  * Complete a telemetry row started by aibridge_log_call_start
  *
- * @param	DoliDB	$db			Database handler
- * @param	int		$rowid		Log rowid
- * @param	int		$ts1		Microtime(true) captured before the call
- * @param	string	$response	Truncated response
- * @param	int		$in_tokens	Input tokens
- * @param	int		$out_tokens	Output tokens
+ * @param	DoliDB	$db				Database handler
+ * @param	int		$rowid			Log rowid
+ * @param	int		$ts1			Microtime(true) captured before the call
+ * @param	string	$response		Truncated response
+ * @param	int		$in_tokens		Input tokens
+ * @param	int		$out_tokens		Output tokens
+ * @param	string	$finish_reason	Why the model stopped, as reported by the provider ('stop', 'length', 'tool_calls', 'end_turn'...)
  * @return	void
  */
-function aibridge_log_call_end($db, $rowid, $ts1, $response, $in_tokens = 0, $out_tokens = 0)
+function aibridge_log_call_end($db, $rowid, $ts1, $response, $in_tokens = 0, $out_tokens = 0, $finish_reason = '')
 {
 	if (empty($rowid)) return;
 	$ts2 = microtime(true);
@@ -1065,6 +1092,7 @@ function aibridge_log_call_end($db, $rowid, $ts1, $response, $in_tokens = 0, $ou
 		.", response = '".$db->escape($response)."'"
 		.", input_tokens = ".(int) $in_tokens
 		.", output_tokens = ".(int) $out_tokens
+		.", finish_reason = '".$db->escape($finish_reason)."'"
 		." WHERE rowid = ".(int) $rowid;
 	if (!$db->query($sql)) {
 		dol_syslog('AIBridge -- aibridge_log_call_end error: '.$db->lasterror(), LOG_ERR);
@@ -1121,20 +1149,23 @@ function aibridge_clean_old_calls($db, $days = 0)
  * @param	string	$model		Filter by model (exact)
  * @return	array
  */
-function aibridge_get_calls($db, $limit = 200, $provider = '', $model = '')
+function aibridge_get_calls($db, $limit = 200, $provider = '', $model = '', $sortfield = '', $sortorder = '')
 {
 	global $conf;
 
+	$sortfield = isset($GLOBALS['aibridge_calls_sortable'][$sortfield]) ? $sortfield : 'ts1';
+	$sortorder = strtolower($sortorder) === 'asc' ? 'ASC' : 'DESC';
+
 	$calls = array();
 	$sql = "SELECT c.rowid, c.ip, c.fk_user, c.consumer, c.provider_code, c.model, c.endpoint"
-		.", c.ts1, c.ts2, c.ms, c.parameters, c.response, c.input_tokens, c.output_tokens"
+		.", c.ts1, c.ts2, c.ms, c.parameters, c.response, c.input_tokens, c.output_tokens, c.finish_reason"
 		.", u.lastname, u.firstname"
 		." FROM ".MAIN_DB_PREFIX."aibridge_calls as c"
 		." LEFT JOIN ".MAIN_DB_PREFIX."user as u ON u.rowid = c.fk_user"
 		." WHERE c.entity = ".(int) $conf->entity;
 	if ($provider !== '') $sql .= " AND c.provider_code = '".$db->escape($provider)."'";
 	if ($model !== '') $sql .= " AND c.model = '".$db->escape($model)."'";
-	$sql .= " ORDER BY c.ts1 DESC, c.rowid DESC LIMIT ".max(1, (int) $limit);
+	$sql .= " ORDER BY c.".$sortfield." ".$sortorder.", c.rowid DESC LIMIT ".max(1, (int) $limit);
 
 	$resql = $db->query($sql);
 	if (!$resql) {
@@ -1158,7 +1189,44 @@ function aibridge_get_calls($db, $limit = 200, $provider = '', $model = '')
 			'response'		=> $obj->response,
 			'input_tokens'	=> (int) $obj->input_tokens,
 			'output_tokens'	=> (int) $obj->output_tokens,
+			'finish_reason'	=> (string) $obj->finish_reason,
 		);
 	}
 	return $calls;
+}
+
+/** Sortable columns of the calls telemetry list (whitelist used by aibridge_get_calls) */
+$GLOBALS['aibridge_calls_sortable'] = array(
+	'ts1' => 1, 'ms' => 1, 'input_tokens' => 1, 'output_tokens' => 1,
+	'finish_reason' => 1, 'model' => 1, 'provider_code' => 1, 'consumer' => 1,
+);
+
+/**
+ * Best-effort backfill of finish_reason for telemetry rows recorded before the column existed
+ * (idempotent: only touches rows whose finish_reason is still empty). Stored bodies may be
+ * HTML-escaped (legacy telemetry format) and are always truncated, so rows whose response was
+ * cut before the reason field simply stay empty.
+ *
+ * @param	DoliDB	$db		Database handler
+ * @param	int		$limit	Max rows scanned per invocation
+ * @return	int				Number of rows updated
+ */
+function aibridge_backfill_finish_reason($db, $limit = 2000)
+{
+	$n = 0;
+	$sql = "SELECT rowid, response FROM ".MAIN_DB_PREFIX."aibridge_calls"
+		." WHERE finish_reason = '' AND response IS NOT NULL AND response <> ''"
+		." ORDER BY rowid DESC LIMIT ".max(1, (int) $limit);
+	$resql = $db->query($sql);
+	if (!$resql) return 0;
+	while ($obj = $db->fetch_object($resql)) {
+		$decoded = json_decode(html_entity_decode($obj->response, ENT_QUOTES | ENT_HTML5, 'UTF-8'), true);
+		if (!is_array($decoded)) continue;
+		if (isset($decoded['choices'][0]['finish_reason'])) $fr = (string) $decoded['choices'][0]['finish_reason'];
+		elseif (isset($decoded['stop_reason'])) $fr = (string) $decoded['stop_reason'];
+		else continue;
+		$db->query("UPDATE ".MAIN_DB_PREFIX."aibridge_calls SET finish_reason = '".$db->escape($fr)."' WHERE rowid = ".(int) $obj->rowid);
+		$n++;
+	}
+	return $n;
 }

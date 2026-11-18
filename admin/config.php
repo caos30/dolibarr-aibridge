@@ -82,7 +82,16 @@ if ($action == 'connect') {
 				$sync = aibridge_sync_models($db, $prov, $apikey);
 				if ($sync['ok']) {
 					aibridge_set_provider_active($db, $rowid, true);
-					setEventMessages($langs->trans('AIBridgeConnected', $prov['label'], $sync['n_models']), null, 'mesgs');
+					$n_usable = 0;
+					foreach (aibridge_get_models($db, $rowid, true) as $m) {
+						if (in_array($m['type'], aibridge_served_types())) $n_usable++;
+					}
+					$onboard = array(
+						'label' => $prov['label'],
+						'n_models' => (int) $sync['n_models'],
+						'n_usable' => $n_usable,
+						'link' => '<a href="'.dol_buildpath('/aibridge/admin/provider.php', 1).'?id='.$rowid.'&showall=1#aibridge_models">'.dol_escape_htmltag($langs->trans('AIBridgeReviewModels')).'</a>',
+					);
 				} else {
 					// key saved but validation failed: keep provider inactive with the error visible
 					setEventMessages($langs->trans('AIBridgeKeySavedButSync', $sync['error']), null, 'warnings');
@@ -111,7 +120,16 @@ if ($action == 'rekey' && GETPOSTISSET('id')) {
 		$sync = aibridge_sync_models($db, $prov, $apikey);
 		if ($sync['ok']) {
 			aibridge_set_provider_active($db, $id, true);
-			setEventMessages($langs->trans('AIBridgeConnected', $prov['label'], $sync['n_models']), null, 'mesgs');
+			$n_usable = 0;
+			foreach (aibridge_get_models($db, $id, true) as $m) {
+				if (in_array($m['type'], aibridge_served_types())) $n_usable++;
+			}
+			$onboard = array(
+				'label' => $prov['label'],
+				'n_models' => (int) $sync['n_models'],
+				'n_usable' => $n_usable,
+				'link' => '<a href="'.dol_buildpath('/aibridge/admin/provider.php', 1).'?id='.$id.'&showall=1#aibridge_models">'.dol_escape_htmltag($langs->trans('AIBridgeReviewModels')).'</a>',
+			);
 		} else {
 			setEventMessages($langs->trans('AIBridgeKeySavedButSync', $sync['error']), null, 'warnings');
 		}
@@ -157,7 +175,7 @@ llxHeader('', $title, $help_url);
 // = section header: module setup title + back to the modules list
 
 $linkback = '<a href="'.DOL_URL_ROOT.'/admin/modules.php">'.$langs->trans('BackToModuleList').'</a>';
-print load_fiche_titre($langs->trans('AIBridgeSetup'), $linkback, 'title_setup');
+print load_fiche_titre($langs->trans('AIBridgeSetup'), $linkback, 'aibridge_color.png@aibridge');
 
 // = alert about updates for this module (remote check runs once per session)
 
@@ -180,7 +198,12 @@ foreach ($connected as $c) $connected_codes[$c['code']] = $c;
 
 // == connected providers table
 
-print load_fiche_titre($langs->trans('AIBridgeConnectedProviders'), '', 'aibridge@aibridge');
+// == onboarding notice (decision D22): stays on screen after a provider connects
+if (!empty($onboard)) {
+	print aibridge_onboarding_notice($langs, $onboard['label'], $onboard['n_models'], $onboard['n_usable'], $onboard['link']);
+}
+
+print load_fiche_titre($langs->trans('AIBridgeConnectedProviders'), '', 'fa-plug');
 
 if (!count($connected)) {
 	print '<div class="opacitymedium">'.$langs->trans('AIBridgeNoProviders').'</div><br>';
@@ -227,7 +250,7 @@ if (!count($connected)) {
 
 // == preset catalog (single table, one row per provider)
 
-print load_fiche_titre($langs->trans('AIBridgeAvailablePresets'), '', 'aibridge@aibridge');
+print load_fiche_titre($langs->trans('AIBridgeAvailablePresets'), '', 'fa-plus-square');
 
 print '<form name="aibridge_connect_presets" method="POST" action="'.$_SERVER['PHP_SELF'].'">';
 print '<input type="hidden" name="token" value="'.newToken().'">';
@@ -274,7 +297,7 @@ print '<br>';
 $import_rows = aibridge_import_detect($db);
 
 if (count($import_rows)) {
-	print load_fiche_titre($langs->trans('AIBridgeImportTitle'), '', 'aibridge@aibridge');
+	print load_fiche_titre($langs->trans('AIBridgeImportTitle'), '', 'fa-cogs');
 	print '<div class="opacitymedium" style="margin-bottom:0.5rem;">'.$langs->trans('AIBridgeImportHelp').'</div>';
 
 	print '<form name="aibridge_import" method="POST" action="'.$_SERVER['PHP_SELF'].'">';
@@ -309,7 +332,7 @@ if (count($import_rows)) {
 
 // == custom provider
 
-print load_fiche_titre($langs->trans('AIBridgeCustomProvider'), '', 'aibridge@aibridge');
+print load_fiche_titre($langs->trans('AIBridgeCustomProvider'), '', 'fa-wrench');
 
 print '<form name="aibridge_connect_custom" method="POST" action="'.$_SERVER['PHP_SELF'].'">';
 print '<input type="hidden" name="token" value="'.newToken().'">';

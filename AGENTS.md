@@ -7,8 +7,10 @@ Guidance for AI agents (and humans) editing `htdocs/custom/aibridge/`.
 Free Dolibarr third-party module (id **570019**) implementing the shared AI connectivity layer:
 providers/keys/models in DB (per entity), connectors per protocol, telemetry, and a **stable
 facade** consumed by other modules (Assistants, TicketPlus, AI Writer, third parties).
-It is a deployment/working copy inside a Dolibarr 23 instance; each module dir is its own git
-repo (commit here, not in the workspace root).
+This dir is the module's LIVING git repo (single living version policy, Sergi 18-nov-2026):
+it is anchored in the dolibarr24 QA instance and debuted on Dolistore as **24.0.0**. Older
+matrix copies (dolibarr23 and below) are frozen deployments WITHOUT `.git` — never commit
+there, never sync from them. Commit here and push to Gitea (`Dolibarr/AIBridge`).
 
 **Anchor document: `docs/doc.md` — read it FIRST.** It records every decision (D1..Dn),
 the file map, release workflow and session log. If your session changes the module, update it.

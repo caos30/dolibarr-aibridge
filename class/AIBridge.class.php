@@ -52,6 +52,7 @@
  * array(
  *   'ok' => bool, 'error' => string,			// error is set only when ok == false
  *   'text' => string,							// main answer
+ *   'finish_reason' => string,				// why the model stopped: 'stop' | 'length' | 'tool_calls'...
  *   'reasoning' => string,						// reasoning content when the model provides it
  *   'citations' => array,						// list of urls/labels when the model provides them
  *   'tool_calls' => array,						// tool requests, normalized: array('id','name','args'=>array)
@@ -90,14 +91,21 @@ class AIBridge
  * @param	array	$messages	Array of array('role'=>system|user|assistant|tool, 'content'=>string|array of content parts);
  *								assistant turns may carry 'tool_calls' and tool-result turns carry
  *								'tool_call_id' (see the tool-calling round-trip in the file header)
- * @param	array	$options	Optional: model, system, max_tokens, temperature, top_p, tools, tool_choice,
- *								consumer (telemetry tag), timeout (s), clean_html_tags ('1' default)
+	 * @param	array	$options	Optional: model, system, max_tokens (SOFT: approximate answer size,
+	 *								converted to a words instruction and never sent to the provider as a
+	 *								cap — see softMaxTokens), temperature, top_p, tools, tool_choice,
+	 *								consumer (telemetry tag), timeout (s), clean_html_tags ('1' default)
  * @return	array				Normalized response (see file header)
  */
 	public static function chat($provider, $messages, $options = array())
 	{
 		global $db;
 		if (!is_object($db)) return array('ok'=>false, 'error'=>'AIBridge: no database handler');
+
+		// 'max_tokens' is SOFT guidance, never a provider-side cap: reasoning models spend their
+		// reasoning tokens from the same budget, so a hard cap cuts the visible answer mid-string
+		// (finish_reason=length) or even eats the whole of it. See softMaxTokens().
+		$options = self::softMaxTokens($options);
 
 		if ($provider === '' || $provider === null) {
 			$def = aibridge_get_effective_default($db, 'chat');
@@ -124,6 +132,31 @@ class AIBridge
 		if (!$conn) return array('ok'=>false, 'error'=>'AIBridge: unknown protocol "'.$prov['protocol'].'"');
 
 		return $conn->chat($prov, $messages, $options);
+	}
+
+	/**
+	 * Translate a caller's 'max_tokens' into soft guidance merged into the system message.
+	 *
+	 * Why not send the parameter: on reasoning models the provider counts the hidden reasoning
+	 * tokens INSIDE that budget, so a hard cap truncates the visible answer mid-string (or with
+	 * a tiny budget, leaves it empty) while still billing the tokens. The requested size is
+	 * converted to a word-count instruction (~1.5 tokens per word) appended to 'system', and
+	 * the parameter is dropped: the API call goes out without any output cap (the Anthropic
+	 * connector still sends its protocol-required default of its own). The instruction is
+	 * deterministic per value, so provider prompt caches keep hitting. Pure function (no
+	 * network/DB) so it is unit-testable.
+	 *
+	 * @param	array	$options	Chat options, maybe carrying 'max_tokens' (number) and 'system' (string)
+	 * @return	array				Same options without 'max_tokens', instruction merged into 'system'
+	 */
+	public static function softMaxTokens($options)
+	{
+		if (!isset($options['max_tokens']) || $options['max_tokens'] === '') return $options;
+		$words = max(20, (int) round(((int) $options['max_tokens']) / 1.5));
+		$instruction = 'Keep your final answer within approximately '.$words.' words.';
+		$options['system'] = (isset($options['system']) && (string) $options['system'] !== '' ? ((string) $options['system']).' ' : '').$instruction;
+		unset($options['max_tokens']);
+		return $options;
 	}
 
 	/**

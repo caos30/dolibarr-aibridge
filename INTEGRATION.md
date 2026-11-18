@@ -78,7 +78,10 @@ array('role'=>'user', 'content'=>array(
 ))
 ```
 
-- `$options`: `model`, `system`, `max_tokens`, `temperature`, `top_p`, `tools`, `tool_choice`,
+- `$options`: `model`, `system`, `max_tokens` (**soft**: approximate answer size — AI-Bridge converts
+  it into a word-count instruction merged into `system` and NEVER sends it to the provider as a cap;
+  a hard cap would truncate answers of reasoning models, which spend reasoning tokens from the same
+  budget), `temperature`, `top_p`, `tools`, `tool_choice`,
   `consumer` (telemetry tag, USE YOUR MODULE NAME), `timeout` (seconds), `clean_html_tags`
 
 Returns a normalized array (NEVER throws):
@@ -88,6 +91,7 @@ array(
     'ok' => bool,            // false on any failure
     'error' => string,       // human-readable, set only when ok == false
     'text' => string,        // the answer
+    'finish_reason' => string, // why the model stopped: 'stop' | 'length' | 'tool_calls'...
     'reasoning' => string,   // reasoning content, when the model provides it
     'citations' => array,    // urls/labels, when the model provides them
     'tool_calls' => array,   // tool requests (since 1.3.0), see below
@@ -154,8 +158,9 @@ Rules of thumb:
 - Chunking and storage remain YOUR module's concern (AI-Bridge is connectivity, not a vector
   database); for the math itself see the `emb_*` helpers below.
 - Store the model id next to your vectors: vectors from different models are NOT comparable.
-- The admin must mark an embeddings model as usable on the provider card (they are hidden
-  after sync by default).
+- Models whose type maps to a served verb (conversation, embeddings, image-gen) import
+  usable and visible; verb-less families (other) stay hidden until the admin activates them
+  on the provider card (per-type bulk activate/hide available).
 
 ### 4.3 `AIBridge::emb_similarity($v1, $v2, $metric)` / `AIBridge::emb_most_similar($vector, $candidates, $metric, $top)`
 

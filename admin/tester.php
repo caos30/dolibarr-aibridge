@@ -90,7 +90,7 @@ llxHeader('', $title, $help_url);
 // = section header: module setup title + back to the modules list
 
 $linkback = '<a href="'.DOL_URL_ROOT.'/admin/modules.php">'.$langs->trans('BackToModuleList').'</a>';
-print load_fiche_titre($langs->trans('AIBridgeSetup'), $linkback, 'title_setup');
+print load_fiche_titre($langs->trans('AIBridgeSetup'), $linkback, 'aibridge_color.png@aibridge');
 
 $head = aibridge_admin_prepare_head();
 print dol_get_fiche_head($head, 'tester', $title, -1, 'aibridge@aibridge');

@@ -91,7 +91,7 @@ llxHeader('', $title, $help_url);
 // = section header: module setup title + back to the modules list
 
 $linkback = '<a href="'.DOL_URL_ROOT.'/admin/modules.php">'.$langs->trans('BackToModuleList').'</a>';
-print load_fiche_titre($langs->trans('AIBridgeSetup'), $linkback, 'title_setup');
+print load_fiche_titre($langs->trans('AIBridgeSetup'), $linkback, 'aibridge_color.png@aibridge');
 
 // = alert about updates for this module (cached check, hourly TTL)
 
@@ -147,7 +147,14 @@ foreach ($verbs as $verb => $vdef) {
 		}
 		print '</select>';
 	} else {
+		// actionable empty state (decision D22): point the admin at the provider cards
+		// (hidden models included) instead of a dead-end message
+		$links = array();
+		foreach (aibridge_get_providers($db, true) as $p) {
+			$links[] = '<a href="'.dol_buildpath('/aibridge/admin/provider.php', 1).'?id='.$p['rowid'].'&showall=1#aibridge_models">'.dol_escape_htmltag($p['label']).'</a>';
+		}
 		print '<span class="opacitymedium">'.$langs->trans('AIBridgeDefNoOptions').'</span>';
+		if (count($links)) print '<br><span class="opacitymedium">'.$langs->trans('AIBridgeDefActivateHint').' '.implode(' · ', $links).'</span>';
 	}
 	print '</td>';
 	print '<td>';

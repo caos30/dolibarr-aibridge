@@ -164,6 +164,16 @@ class modAibridge extends DolibarrModules
 		// Seed stored logos from the bundled img/providers/ files (DB = source of truth)
 		if (function_exists('aibridge_seed_provider_logos')) aibridge_seed_provider_logos($db);
 
+		// Migration 1.2.x -> 1.3.0: finish_reason on the calls telemetry (idempotent, for installs
+		// whose table predates the updated llx_aibridge_calls.sql) + best-effort backfill of rows
+		// recorded before the column existed
+		$resql = $db->query("SELECT finish_reason FROM ".MAIN_DB_PREFIX."aibridge_calls LIMIT 0");
+		if (!$resql) {
+			$db->query("ALTER TABLE ".MAIN_DB_PREFIX."aibridge_calls"
+				." ADD COLUMN finish_reason varchar(32) NOT NULL DEFAULT '' AFTER output_tokens");
+		}
+		if (function_exists('aibridge_backfill_finish_reason')) aibridge_backfill_finish_reason($db);
+
 		$sql = array();
 
 		return $this->_init($sql, $options);

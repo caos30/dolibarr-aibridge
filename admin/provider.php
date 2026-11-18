@@ -74,6 +74,25 @@ if ($prov && $action == 'savemodels') {
 	$action = '';
 }
 
+if ($prov && $action == 'bulktype') {
+	$type = GETPOST('bulktype', 'aZ09');
+	$clicked = GETPOST('bulkdo', 'array');
+	$on = isset($clicked[1]) ? 1 : (isset($clicked[0]) ? 0 : -1);
+
+	if ($on >= 0 && in_array($type, aibridge_model_types())) {
+		$n = 0;
+		foreach (aibridge_get_models($db, $id) as $m) {
+			if ($m['type'] !== $type) continue;
+			aibridge_update_model($db, $m['rowid'], $id, array('usable' => $on, 'visible' => $on));
+			$n++;
+		}
+		setEventMessages($langs->trans('AIBridgeBulkDone', $n, $type), null, 'mesgs');
+	} else {
+		setEventMessages($langs->trans('AIBridgeErrBulkType'), null, 'errors');
+	}
+	$action = '';
+}
+
 if ($prov && $action == 'savecaps' && GETPOSTISSET('model_rowid')) {
 	$model_rowid = (int) GETPOST('model_rowid', 'int');
 	aibridge_update_model($db, $model_rowid, $id, array(
@@ -156,7 +175,16 @@ if ($prov && $action == 'rekey') {
 		if ($sync['ok']) {
 			aibridge_set_provider_active($db, $id, true);
 			$prov['active'] = 1;
-			setEventMessages($langs->trans('AIBridgeConnected', $prov['label'], $sync['n_models']), null, 'mesgs');
+			$n_usable = 0;
+			foreach (aibridge_get_models($db, $id, true) as $m) {
+				if (in_array($m['type'], aibridge_served_types())) $n_usable++;
+			}
+			$onboard = array(
+				'label' => $prov['label'],
+				'n_models' => (int) $sync['n_models'],
+				'n_usable' => $n_usable,
+				'link' => '<a href="#aibridge_models">'.dol_escape_htmltag($langs->trans('AIBridgeReviewModels')).'</a>',
+			);
 		} else {
 			setEventMessages($langs->trans('AIBridgeKeySavedButSync', $sync['error']), null, 'warnings');
 		}
@@ -176,7 +204,7 @@ llxHeader('', $title, $help_url);
 // = section header: module setup title + back to the modules list
 
 $moduleslinkback = '<a href="'.DOL_URL_ROOT.'/admin/modules.php">'.$langs->trans('BackToModuleList').'</a>';
-print load_fiche_titre($langs->trans('AIBridgeSetup'), $moduleslinkback, 'title_setup');
+print load_fiche_titre($langs->trans('AIBridgeSetup'), $moduleslinkback, 'title_setupaibridge_color.png@aibridge');
 
 $linkback = '<a href="'.dol_buildpath('/aibridge/admin/config.php', 1).'">'.$langs->trans('BackToList').'</a>';
 $head = aibridge_admin_prepare_head();
@@ -297,7 +325,37 @@ function aibridgeToggleChecks(master, cls) {
 }
 </script>';
 
-print '<form name="aibridge_models" method="POST" action="'.$_SERVER['PHP_SELF'].'">';
+// == onboarding notice (decision D22): stays on screen while the admin reviews the list
+if (!empty($onboard)) {
+	print aibridge_onboarding_notice($langs, $onboard['label'], $onboard['n_models'], $onboard['n_usable'], $onboard['link']);
+}
+
+// == bulk activate/hide per type (decision D22: served types import usable; this fixes
+//    older installs and reverses mistakes without ticking dozens of checkboxes)
+$types_present = array();
+foreach ($models as $m) {
+	if (!isset($types_present[$m['type']])) $types_present[$m['type']] = 0;
+	$types_present[$m['type']]++;
+}
+
+if (count($types_present)) {
+	print '<form name="aibridge_bulktype" method="POST" action="'.$_SERVER['PHP_SELF'].'" style="margin-bottom:0.5rem;">';
+	print '<input type="hidden" name="token" value="'.newToken().'">';
+	print '<input type="hidden" name="id" value="'.$id.'">';
+	print '<input type="hidden" name="action" value="bulktype">';
+	print '<span class="opacitymedium">'.$langs->trans('AIBridgeBulkType').'</span> ';
+	print '<select name="bulktype" class="flat">';
+	foreach (aibridge_model_types() as $t) {
+		if (empty($types_present[$t])) continue;
+		print '<option value="'.dol_escape_htmltag($t).'">'.dol_escape_htmltag($t.' ('.$types_present[$t].')').'</option>';
+	}
+	print '</select> ';
+	print '<input type="submit" class="button" name="bulkdo[1]" value="'.dol_escape_htmltag($langs->trans('AIBridgeBulkActivate')).'"> ';
+	print '<input type="submit" class="button" name="bulkdo[0]" value="'.dol_escape_htmltag($langs->trans('AIBridgeBulkHide')).'">';
+	print '</form>';
+}
+
+print '<form name="aibridge_models" id="aibridge_models" method="POST" action="'.$_SERVER['PHP_SELF'].'">';
 print '<input type="hidden" name="token" value="'.newToken().'">';
 print '<input type="hidden" name="id" value="'.$id.'">';
 print '<input type="hidden" name="action" value="savemodels">';

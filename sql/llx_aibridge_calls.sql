@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS llx_aibridge_calls (
   response text,
   input_tokens int(11) NOT NULL DEFAULT 0,
   output_tokens int(11) NOT NULL DEFAULT 0,
+  finish_reason varchar(32) NOT NULL DEFAULT '',
   PRIMARY KEY (rowid),
   KEY idx_aibridge_calls_entity_ts (entity, ts1)
 ) ENGINE=innodb;

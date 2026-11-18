@@ -199,7 +199,7 @@ class AIBridgeConnectorOpenAI extends AIBridgeConnector
 		$normalized['provider'] = $prov['code'];
 		$normalized['ms'] = (int) round((microtime(true) - $ts1) * 1000);
 
-		aibridge_log_call_end($db, $call_rowid, $ts1, aibridge_truncate_log($res['body']), $normalized['usage']['in'], $normalized['usage']['out']);
+		aibridge_log_call_end($db, $call_rowid, $ts1, aibridge_truncate_log($res['body']), $normalized['usage']['in'], $normalized['usage']['out'], $normalized['finish_reason']);
 		return $normalized;
 	}
 
