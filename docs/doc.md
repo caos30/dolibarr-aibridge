@@ -42,7 +42,7 @@ Posicionamiento (§19.4.5 de assistants/doc.md): sin compat con el AI nativo v24
 | D20 | **Primitivas de similitud de vectores en la fachada** (revisión de D15, que lo rechazaba "por ahora"; idea de Sergi durante F5 de ticketplus): `AIBridge::emb_similarity($v1,$v2,$metric='cosine')` → `{ok,sim,error}` y `AIBridge::emb_most_similar($vector,$candidates,$metric,$top=0)` → `{ok,results:[{i,sim}] desc}` (claves de los candidatos preservadas en `i`). Math pura sin red/DB/entity — son el par canónico de cualquier consumidor de embeddings y así cada módulo no copia/depreca su propio coseno. Frontera INTACTA: chunking, hashes, escaneo SQL paginado y persistencia de vectores siguen SIENDO del consumidor (aibridge no es vector-store). Fallos normalizados (nunca null/excepción): métrica desconocida, vector no-array/vacío, dims distintas (¡modelos mezclados!), magnitud cero. Primer consumidor: ticketplus v23.2 F5 (con guard `method_exists` + fallback local propio mientras convivan versiones en Dolistore). Métricas futuras (dot, euclidean…) = añadido sin break (el parámetro ya existe) |
 
 | D21 | **`max_tokens` = guía blanda, JAMÁS poda del proveedor** (propuesta de Sergi, sesión 23-sep-2026, tras ver respuestas cortadas a media palabra): los modelos reasoning gastan su reasoning DENTRO del presupuesto de `max_tokens`, así que el cap duro corta la respuesta visible (o la vacía con presupuestos pequeños) — caso real: resumen de intención de ticketplus truncado con `output_tokens=300` exactos y finish_reason=length en telemetría. `AIBridge::chat()` convierte el valor pedido en instrucción de palabras (~1.5 tokens/palabra, floor 20) fusionada en `system` (determinista por valor → prompt-cache sigue dando hit) y hace `unset` del parámetro: la llamada sale SIN cap de salida; Anthropic sigue con su 4096 obligatorio (protocolo). Helper puro `AIBridge::softMaxTokens()` testeable offline. `finish_reason` (ya devuelto por ambos conectores) ahora documentado en cabecera de fachada + INTEGRATION.md. Consumidores que quieran respuestas cortas lo refuerzan por prompt (el valor del setting pasa a ser aproximado, sin poda posible) |
-| D22 | **Import usable por type servido + onboarding del proveedor** (Sergi, 18-nov-2026, banco QA dolibarr24): la regla de import anterior agrupaba por "no-conversation" en vez de por "sin verbo" (D12) y mandaba a usable=0/visible=0 a embeddings, que SÍ tiene verbo desde el principio. Prueba del dead-end: el propio autor conectó la key de Mistral, defaults.php dijo "no hay proveedor activo con modelos utilizables" y no había NI PISTA del flujo oculto (ficha → mostrar ocultos → marcar usable → Grabar). Ahora: (1) `aibridge_served_types()` = {conversation, embeddings, image-gen} — los modelos NUEVOS de estos types se importan usable+visible (zero-config real); 'other'/desconocido sigue inerte (D12 intacto); el sync PRESERVA decisiones manuales de filas existentes como siempre. (2) Aviso verde PERSISTENTE (div inline, no flash de sesión) tras conectar/rekey con modelos importados/activados + enlace directo a la tabla de modelos pidiendo desactivar lo que no se vaya a usar (config.php tras alta y provider.php tras rekey). (3) Activar/ocultar EN BLOQUE por type en la ficha (arregla installs pre-D22 y deshace errores sin marcar 60 checkboxes; NO retro-activa nada en silencio en upgrades — el admin decide). (4) Empty-state de defaults.php con enlaces directos a las fichas de proveedores activos (showall). Visible sigue siendo solo-display de la ficha (ningún picker la consulta) |
+| D22 | **Import usable por type servido + onboarding del proveedor** (Sergi, 18-nov-2026, banco QA dolibarr24): la regla de import anterior agrupaba por "no-conversation" en vez de por "sin verbo" (D12) y mandaba a usable=0/visible=0 a embeddings, que SÍ tiene verbo desde el principio. Prueba del dead-end: el propio autor conectó la key de Mistral, defaults.php dijo "no hay proveedor activo con modelos utilizables" y no había NI PISTA del flujo oculto (ficha → mostrar ocultos → marcar usable → Grabar). Ahora: (1) `aibridge_served_types()` = {conversation, embeddings, image-gen} — los modelos NUEVOS de estos types se importan usable+visible (zero-config real); 'other'/desconocido sigue inerte (D12 intacto); el sync PRESERVA decisiones manuales de filas existentes como siempre. (2) Aviso de sistema tras conectar/rekey (setEventMessages estilo 'warnings': los ok se auto-cierran a los 3s hardcoded en get_htmloutput_mesg — jnotify preset 3000/keepmessage=false — y los warnings permanecen) con modelos importados/activados + enlace directo a la tabla de modelos pidiendo desactivar lo que no se vaya a usar (config.php tras alta y provider.php tras rekey). (3) Activar/ocultar EN BLOQUE por type en la ficha (arregla installs pre-D22 y deshace errores sin marcar 60 checkboxes; NO retro-activa nada en silencio en upgrades — el admin decide). (4) Empty-state de defaults.php con enlaces directos a las fichas de proveedores activos (showall). Visible sigue siendo solo-display de la ficha (ningún picker la consulta) |
 
 Regla de oro añadida en implementación: si `/models` responde 401/403 NO se cae al catálogo
 fallback (la validación de la key es la garantía del guardado). Fallback solo para 404/5xx/red.
@@ -88,8 +88,8 @@ Modelos: al sincronizar, los types con verbo servido (`aibridge_served_types()`:
 embeddings, image-gen) se importan usable=1/visible=1 (D22); familias sin verbo (other,
 desconocidas) siguen inertes con usable=0/visible=0 (D12, visibles con "mostrar ocultos").
 El sync preserva usable/visible/caps manuales de modelos existentes y borra los desaparecidos
-(solo syncs live). La ficha tiene activar/ocultar EN BLOQUE por type y el aviso verde de
-onboarding tras conectar apunta a la tabla de modelos para desactivar lo que no se vaya a usar.
+(solo syncs live). La ficha tiene activar/ocultar EN BLOQUE por type y el aviso (warning, no
+se auto-cierra) tras conectar apunta a la tabla de modelos para desactivar lo que no se vaya a usar.
 
 Admin: las 5 páginas (config, provider, tester, calls, changelog) comparten la cabecera estándar
 de sección `load_fiche_titre($langs->trans('AIBridgeSetup'), $linkback→/admin/modules.php,
@@ -425,11 +425,11 @@ propio autor no encontró el flujo de activación a solas. Además, aclaración 
 módulo NUNCA se publicó en Dolistore ni se desplegó en producción (el bloque "v 23.0.0" era
 dev, no release) → **debut Dolistore = 24.0.0 sobre dolibarr24**.
 
-- **D22** (ver fila): served types importan usable+visible; 'other' inerte; aviso verde
-  persistente tras conectar; bulk activar/ocultar por type; empty-state de defaults con
+- **D22** (ver fila): served types importan usable+visible; 'other' inerte; aviso warning
+  (no se auto-cierra) tras conectar; bulk activar/ocultar por type; empty-state de defaults con
   enlaces a fichas. `visible` sigue siendo solo-display de la ficha (ningún picker la lee).
 - **Cambios**: lib/aibridge.lib.php (aibridge_model_types/aibridge_served_types + regla de
-  import), lib/aibridge_admin.lib.php (aibridge_onboarding_notice), admin/provider.php
+  import), admin/provider.php
   (acción bulktype + caja + ancla #aibridge_models), admin/config.php (caja en connect y
   rekey), admin/defaults.php (hint accionable), langs ×7 (8 claves nuevas: ConnectedReview,
   ReviewModels, BulkType/Activate/Hide/Done, ErrBulkType, DefActivateHint), INTEGRATION.md
@@ -443,7 +443,7 @@ dev, no release) → **debut Dolistore = 24.0.0 sobre dolibarr24**.
 - **Verificación E2E** (dolibarr24, verificado en navegador): stub OpenAI-compatible local
   (php -S :8099, /models con 2 chat + 2 embed + 1 'guard'→other) → alta como proveedor
   custom → sync live OK → embeds importados usable=1/visible=1 y guard usable=0 (regla
-  nueva visible en BD), caja verde "Conectado con Stub QA: 5 modelos importados, 4 listos
+  nueva visible en BD), aviso "Conectado con Stub QA: 5 modelos importados, 4 listos
   para usar" con enlace directo, bulk-hide embeddings → desaparecen del picker de defaults
   y usable=0 en BD, bulk-activate → vuelven. Empty-state de "Generación de imágenes" con
   enlaces a Mistral AI y Stub QA. Limpieza: proveedor stub eliminado con confirmación.

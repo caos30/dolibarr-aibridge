@@ -179,12 +179,11 @@ if ($prov && $action == 'rekey') {
 			foreach (aibridge_get_models($db, $id, true) as $m) {
 				if (in_array($m['type'], aibridge_served_types())) $n_usable++;
 			}
-			$onboard = array(
-				'label' => $prov['label'],
-				'n_models' => (int) $sync['n_models'],
-				'n_usable' => $n_usable,
-				'link' => '<a href="#aibridge_models">'.dol_escape_htmltag($langs->trans('AIBridgeReviewModels')).'</a>',
-			);
+			// system message (D22); the model table sits below on this page. 'warnings' on
+			// purpose: ok-messages auto-close after 3s (hardcoded), warnings stay open
+			$msg = $langs->trans('AIBridgeConnectedReview', dol_escape_htmltag($prov['label']), (int) $sync['n_models'], $n_usable);
+			$msg = str_replace('{1}', '<a href="#aibridge_models">'.dol_escape_htmltag($langs->trans('AIBridgeReviewModels')).'</a>', $msg);
+			setEventMessages($msg, null, 'warnings');
 		} else {
 			setEventMessages($langs->trans('AIBridgeKeySavedButSync', $sync['error']), null, 'warnings');
 		}
@@ -324,11 +323,6 @@ function aibridgeToggleChecks(master, cls) {
 	for (var i = 0; i < boxes.length; i++) boxes[i].checked = master.checked;
 }
 </script>';
-
-// == onboarding notice (decision D22): stays on screen while the admin reviews the list
-if (!empty($onboard)) {
-	print aibridge_onboarding_notice($langs, $onboard['label'], $onboard['n_models'], $onboard['n_usable'], $onboard['link']);
-}
 
 // == bulk activate/hide per type (decision D22: served types import usable; this fixes
 //    older installs and reverses mistakes without ticking dozens of checkboxes)

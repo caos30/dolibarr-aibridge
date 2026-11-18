@@ -94,27 +94,3 @@ function aibridge_check_update($force = false)
 
 	return (int) $_SESSION[$mod.'_checkRes'];
 }
-
-/**
- * Persistent green notice shown right after a provider connects or gets a new key: tells
- * how many models were imported/activated and asks the admin to review the list and
- * deactivate what they do not plan to use (decision D22 — before this, a fresh provider
- * dead-ended on "no usable models" in the Default models tab with zero guidance).
- *
- * Rendered INLINE (not as a session flash) so it stays on screen while the admin works
- * through the model list. $link must be a ready-to-print <a> pointing at the list: on the
- * provider card itself an in-page anchor, from config.php a link to the card.
- *
- * @param	Translate	$langs		Translator
- * @param	string		$label		Provider label
- * @param	int			$n_models	Models imported by the sync
- * @param	int			$n_usable	Models usable right away (served types)
- * @param	string		$link		Ready-to-print <a> html pointing at the model list
- * @return	string					HTML block
- */
-function aibridge_onboarding_notice($langs, $label, $n_models, $n_usable, $link)
-{
-	$text = $langs->trans('AIBridgeConnectedReview', dol_escape_htmltag($label), (int) $n_models, (int) $n_usable);
-	$text = str_replace('{1}', $link, $text);
-	return '<div class="ok" style="margin:0.6rem 0;">'.img_picto('', 'tick').' '.$text.'</div>';
-}

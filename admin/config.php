@@ -86,12 +86,12 @@ if ($action == 'connect') {
 					foreach (aibridge_get_models($db, $rowid, true) as $m) {
 						if (in_array($m['type'], aibridge_served_types())) $n_usable++;
 					}
-					$onboard = array(
-						'label' => $prov['label'],
-						'n_models' => (int) $sync['n_models'],
-						'n_usable' => $n_usable,
-						'link' => '<a href="'.dol_buildpath('/aibridge/admin/provider.php', 1).'?id='.$rowid.'&showall=1#aibridge_models">'.dol_escape_htmltag($langs->trans('AIBridgeReviewModels')).'</a>',
-					);
+					// system message with a direct link to the model list so the review is one
+					// click away (D22). 'warnings' on purpose: ok-messages auto-close after 3s
+					// (hardcoded jnotify preset in get_htmloutput_mesg), warnings stay open
+					$msg = $langs->trans('AIBridgeConnectedReview', dol_escape_htmltag($prov['label']), (int) $sync['n_models'], $n_usable);
+					$msg = str_replace('{1}', '<a href="'.dol_buildpath('/aibridge/admin/provider.php', 1).'?id='.$rowid.'&showall=1#aibridge_models">'.dol_escape_htmltag($langs->trans('AIBridgeReviewModels')).'</a>', $msg);
+					setEventMessages($msg, null, 'warnings');
 				} else {
 					// key saved but validation failed: keep provider inactive with the error visible
 					setEventMessages($langs->trans('AIBridgeKeySavedButSync', $sync['error']), null, 'warnings');
@@ -124,12 +124,11 @@ if ($action == 'rekey' && GETPOSTISSET('id')) {
 			foreach (aibridge_get_models($db, $id, true) as $m) {
 				if (in_array($m['type'], aibridge_served_types())) $n_usable++;
 			}
-			$onboard = array(
-				'label' => $prov['label'],
-				'n_models' => (int) $sync['n_models'],
-				'n_usable' => $n_usable,
-				'link' => '<a href="'.dol_buildpath('/aibridge/admin/provider.php', 1).'?id='.$id.'&showall=1#aibridge_models">'.dol_escape_htmltag($langs->trans('AIBridgeReviewModels')).'</a>',
-			);
+			// system message with a direct link to the model list (D22); 'warnings' on
+			// purpose: ok-messages auto-close after 3s (hardcoded), warnings stay open
+			$msg = $langs->trans('AIBridgeConnectedReview', dol_escape_htmltag($prov['label']), (int) $sync['n_models'], $n_usable);
+			$msg = str_replace('{1}', '<a href="'.dol_buildpath('/aibridge/admin/provider.php', 1).'?id='.$id.'&showall=1#aibridge_models">'.dol_escape_htmltag($langs->trans('AIBridgeReviewModels')).'</a>', $msg);
+			setEventMessages($msg, null, 'warnings');
 		} else {
 			setEventMessages($langs->trans('AIBridgeKeySavedButSync', $sync['error']), null, 'warnings');
 		}
@@ -197,11 +196,6 @@ $connected_codes = array();
 foreach ($connected as $c) $connected_codes[$c['code']] = $c;
 
 // == connected providers table
-
-// == onboarding notice (decision D22): stays on screen after a provider connects
-if (!empty($onboard)) {
-	print aibridge_onboarding_notice($langs, $onboard['label'], $onboard['n_models'], $onboard['n_usable'], $onboard['link']);
-}
 
 print load_fiche_titre($langs->trans('AIBridgeConnectedProviders'), '', 'fa-plug');
 
