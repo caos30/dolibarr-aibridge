@@ -90,7 +90,7 @@ if ($action == 'connect') {
 					// click away (D22). 'warnings' on purpose: ok-messages auto-close after 3s
 					// (hardcoded jnotify preset in get_htmloutput_mesg), warnings stay open
 					$msg = $langs->trans('AIBridgeConnectedReview', dol_escape_htmltag($prov['label']), (int) $sync['n_models'], $n_usable);
-					$msg = str_replace('{1}', '<a href="'.dol_buildpath('/aibridge/admin/provider.php', 1).'?id='.$rowid.'&showall=1#aibridge_models">'.dol_escape_htmltag($langs->trans('AIBridgeReviewModels')).'</a>', $msg);
+					$msg = str_replace('{1}', '<br /><br /><a href="'.dol_buildpath('/aibridge/admin/provider.php', 1).'?id='.$rowid.'&showall=1#aibridge_models">'.dol_escape_htmltag($langs->trans('AIBridgeReviewModels')).'</a>', $msg);
 					setEventMessages($msg, null, 'warnings');
 				} else {
 					// key saved but validation failed: keep provider inactive with the error visible
@@ -127,7 +127,7 @@ if ($action == 'rekey' && GETPOSTISSET('id')) {
 			// system message with a direct link to the model list (D22); 'warnings' on
 			// purpose: ok-messages auto-close after 3s (hardcoded), warnings stay open
 			$msg = $langs->trans('AIBridgeConnectedReview', dol_escape_htmltag($prov['label']), (int) $sync['n_models'], $n_usable);
-			$msg = str_replace('{1}', '<a href="'.dol_buildpath('/aibridge/admin/provider.php', 1).'?id='.$id.'&showall=1#aibridge_models">'.dol_escape_htmltag($langs->trans('AIBridgeReviewModels')).'</a>', $msg);
+			$msg = str_replace('{1}', '<br /><br /><a href="'.dol_buildpath('/aibridge/admin/provider.php', 1).'?id='.$id.'&showall=1#aibridge_models">'.dol_escape_htmltag($langs->trans('AIBridgeReviewModels')).'</a>', $msg);
 			setEventMessages($msg, null, 'warnings');
 		} else {
 			setEventMessages($langs->trans('AIBridgeKeySavedButSync', $sync['error']), null, 'warnings');

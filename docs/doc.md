@@ -448,3 +448,13 @@ dev, no release) → **debut Dolistore = 24.0.0 sobre dolibarr24**.
   y usable=0 en BD, bulk-activate → vuelven. Empty-state de "Generación de imágenes" con
   enlaces a Mistral AI y Stub QA. Limpieza: proveedor stub eliminado con confirmación.
   lang_keys_test PASS (7 locales), php -l verde en los 5 PHP tocados.
+
+## Sesión 19-nov-2026: tester precarga el modelo por defecto de conversación
+
+- El tester (admin/tester.php) precarga ahora Proveedor y Modelo con el default de chat de la
+  pestaña "Modelos por defecto" (AIBridge::defaultModel('chat')) en la primera carga, en lugar
+  del primero de la lista. Doble guarda: solo si el proveedor figura entre los usable del tester
+  y el modelo es usable de ese proveedor; sin default (o caducado) cae al comportamiento anterior
+  (primer proveedor usable). El POST conserva la selección del usuario como antes.
+- Cambios: admin/tester.php únicamente (prefill en el view, un punto). Sin descriptor, consts ni langs.
+- Verificación: php -l verde; tests/ 3/3 PASS. Validación visual: pendiente de Sergi.

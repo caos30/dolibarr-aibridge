@@ -97,6 +97,7 @@ print dol_get_fiche_head($head, 'tester', $title, -1, 'aibridge@aibridge');
 
 $providers = aibridge_get_providers($db, true);
 $sel_provider = GETPOSTISSET('provider') ? GETPOST('provider', 'aZ09') : '';
+$sel_model = GETPOSTISSET('model') ? GETPOST('model', 'nohtml') : '';
 
 // usable models of every chat-capable provider (for the provider -> model dependent selects)
 $modelsbyprovider = array();
@@ -104,7 +105,16 @@ foreach ($providers as $p) {
 	if ($p['protocol'] == 'plugin_falai') continue;	// text tester only
 	$modelsbyprovider[$p['code']] = array_keys(aibridge_get_models($db, $p['rowid'], true));
 }
-if ($sel_provider === '' && count($modelsbyprovider)) $sel_provider = key($modelsbyprovider);
+if ($sel_provider === '' && count($modelsbyprovider)) {
+	// prefill the selectors with the default conversation model of the "Defaults" tab
+	// (the tester consumes exactly like any third-party module: AIBridge::defaultModel())
+	$def = AIBridge::defaultModel('chat');
+	if (!empty($def['ok']) && isset($modelsbyprovider[$def['provider']]) && in_array($def['model'], $modelsbyprovider[$def['provider']])) {
+		$sel_provider = $def['provider'];
+		$sel_model = $def['model'];
+	}
+	if ($sel_provider === '') $sel_provider = key($modelsbyprovider);	// fallback: first usable provider
+}
 $models = isset($modelsbyprovider[$sel_provider]) ? $modelsbyprovider[$sel_provider] : array();
 
 print '<form name="aibridge_tester" method="POST" action="'.$_SERVER['PHP_SELF'].'">';
@@ -126,7 +136,7 @@ print '</select></td></tr>';
 // model (usable models of the selected provider, refreshed client-side on provider change)
 print '<tr class="oddeven"><td>'.$langs->trans('AIBridgeModel').'</td><td><select name="model" id="aibridge_tester_model" class="flat minwidth300">';
 foreach ($models as $model_id) {
-	print '<option value="'.dol_escape_htmltag($model_id).'"'.(GETPOST('model', 'nohtml') == $model_id ? ' selected' : '').'>'.dol_escape_htmltag($model_id).'</option>';
+	print '<option value="'.dol_escape_htmltag($model_id).'"'.($sel_model == $model_id ? ' selected' : '').'>'.dol_escape_htmltag($model_id).'</option>';
 }
 if (!count($models)) print '<option value="">--</option>';
 print '</select> <span class="opacitymedium">('.$langs->trans('AIBridgeUsableOnly').')</span></td></tr>';

@@ -182,7 +182,7 @@ if ($prov && $action == 'rekey') {
 			// system message (D22); the model table sits below on this page. 'warnings' on
 			// purpose: ok-messages auto-close after 3s (hardcoded), warnings stay open
 			$msg = $langs->trans('AIBridgeConnectedReview', dol_escape_htmltag($prov['label']), (int) $sync['n_models'], $n_usable);
-			$msg = str_replace('{1}', '<a href="#aibridge_models">'.dol_escape_htmltag($langs->trans('AIBridgeReviewModels')).'</a>', $msg);
+			$msg = str_replace('{1}', '<br /><a href="#aibridge_models">'.dol_escape_htmltag($langs->trans('AIBridgeReviewModels')).'</a>', $msg);
 			setEventMessages($msg, null, 'warnings');
 		} else {
 			setEventMessages($langs->trans('AIBridgeKeySavedButSync', $sync['error']), null, 'warnings');

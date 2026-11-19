@@ -2,7 +2,7 @@
    AI-BRIDGE MODULE CHANGELOG
 --------------------------------------
 
-## v 24.0.0 [2026-11-18]
+## v 24.0.1 [2026-11-18]
 - First public release.
 - New: connecting a provider now activates its chat, embeddings and image models right away — non-chat models used to import hidden, so the Default models tab dead-ended with "no usable models" for embeddings; a warning-style notice after connect (it stays on screen) links straight to the model list to deactivate anything unwanted, the provider card gains per-type bulk activate/hide, and the Default models tab links to provider cards when a task has no models yet.
 - Added: Anthropic prompt caching. The connector marks the stable prefix of every conversation (tools + system, via `cache_control: ephemeral` breakpoints on the system block and the last tool) — without those explicit marks Anthropic serves 100% of those tokens at full input price on every call. Consumers get it for free, no facade change.
