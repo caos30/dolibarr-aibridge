@@ -11,7 +11,7 @@ Módulo Dolibarr **gratuito** (id **570019**, directorio `htdocs/custom/aibridge
 que implementa la **capa IA conectiva** del ecosistema Imasdeweb: registro de proveedores/presets
 en BD (datos, no código), keys cifradas por entity (convención Dolibarr `_KEY`), autodetección de
 modelos vía `GET /models`, telemetría de llamadas y una **fachada @stable** que consumen otros
-módulos (assistants, TicketPlus, AI-Writer, terceros). Compatibilidad **15–23** con disciplina
+módulos (assistants, TicketPlus, AI-Writer, terceros). Compatibilidad **15–24** con disciplina
 estricta (PHP 7.4+, cero APIs core >v15; forma `$conf->aibridge->enabled`, no `isModEnabled`).
 Posicionamiento (§19.4.5 de assistants/doc.md): sin compat con el AI nativo v24-25 (~1 año);
 "que el core nos siga"; commoditizar el complemento.
@@ -458,3 +458,27 @@ dev, no release) → **debut Dolistore = 24.0.0 sobre dolibarr24**.
   (primer proveedor usable). El POST conserva la selección del usuario como antes.
 - Cambios: admin/tester.php únicamente (prefill en el view, un punto). Sin descriptor, consts ni langs.
 - Verificación: php -l verde; tests/ 3/3 PASS. Validación visual: pendiente de Sergi.
+
+## Sesión 10-dic-2026: claim de compat 15–24 + arranque de la guía de usuario
+
+- **Claim de compat actualizado a 15–24** (README.md ×2, INTEGRATION.md, AGENTS.md, este doc):
+  el módulo ya corre y debutó en Dolistore sobre 24.0.x. El ZIP 24.0.1 publicado sigue
+  llevando los README con "15–23" (fichero RELEASED, no se retoca) → el claim nuevo llega
+  con la próxima release. ChangeLog no se toca (bloque v 24.0.1 FINAL).
+- **Inicio de `docs/user-guides/`** (patrón ticketplus): toolkit `_build.sh`/`_md2html.php`
+  adaptado (Parsedown del CORE `includes/parsedown/`, sin copiar la del módulo),
+  `_mapping.md` (cobertura inventario→secciones) y `es/` con portada + 2 partes. Estructura
+  por AUDIENCIA (decisión Sergi): PARTE 1 = instalar/configurar (admin), PARTE 2 = integrar
+  con tu módulo (dev) como pitch+quick-start que ENLAZA INTEGRATION.md sin duplicarlo.
+- **Descarga de la guía: SOLO GitHub Releases** (botón → `/releases/latest`). Motivo del
+  rechazo al espejo imasdeweb con nombre estable (razón de Sergi, verificada en core:
+  `htdocs/admin/modules.php:262`): el instalador Dolibarr rechaza cualquier zip cuyo nombre
+  no case `module_<name>-X.Y.Z.zip` → un `aibridge-latest.zip` sería ininstalable. La guía
+  lo convierte en tip para el usuario (subir el ZIP sin renombrar).
+- **Guía publicada en imasdeweb.com** (GO de Sergi; api_key rotada al efecto y ya revocada):
+  artículos 120 (es) / 121 (en) / 122 (fr) ACTIVOS, roundtrip 0-diff ×3, descripcion
+  click-bait = 1er block de 00-intro (patrón ticketplus 117/118/119). TicketPlus: placeholders
+  [ENLACE-GUIA-AIBRIDGE] resueltos y cuerpos republicados (activados por Sergi). Cabeceras
+  120-122.jpg hechas por Sergi.
+- **El ZIP de releases EXCLUYE docs/user-guides/** (decisión Sergi 10-dic): las fuentes de
+  la guía web no aportan nada al instalador y ocupan. Aplicarlo en cada empaquetado.

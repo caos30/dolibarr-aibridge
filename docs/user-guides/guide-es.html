@@ -1,0 +1,613 @@
+
+<div class="block">
+<p>¿Y si toda la IA de tu Dolibarr se gobernara desde un único panel? Conecta OpenAI,
+Anthropic, Mistral, fal.ai o tu propio servidor local una sola vez —claves cifradas y
+por empresa— y deja que Assistants, TicketPlus o AI Writer hereden la configuración al
+instante. Esta guía te lleva de cero a tu IA conectada, probada y bajo control en una
+tarde.</p>
+<p>AI-Bridge es la capa de conexión con IA compartida de Dolibarr: conecta tus proveedores
+de IA —OpenAI, Anthropic, Mistral, DeepSeek, Perplexity, fal.ai o tu propio servidor
+(Ollama, LM Studio, vLLM, OpenRouter)— en un único lugar, con claves cifradas y por
+empresa, para que todos los módulos con IA (Assistants, TicketPlus, AI Writer y los que
+vengan) usen la misma configuración. El módulo es gratuito (GPL-3).</p>
+</div>
+<div class="block">
+<p><strong><a href="https://github.com/caos30/dolibarr-aibridge/releases/latest">📥 Descargar la última versión (ZIP)</a></strong></p>
+<p>La página oficial de descarga y de historial de versiones es
+<a href="https://github.com/caos30/dolibarr-aibridge/releases">Releases de GitHub</a>. Sube el ZIP
+tal cual, <strong>sin renombrarlo</strong>: Dolibarr solo acepta instaladores llamados
+<code>module_aibridge-X.Y.Z.zip</code>.</p>
+</div>
+<p class="a_c"><img src="https://imasdeweb.com/UserFiles/Image/2026/aibridge-user-guide/proveedores_es.png" alt="captura" /></p>
+<p><strong>Requisitos</strong>: Dolibarr 15–24, PHP 7.4+ y la extensión cURL de PHP.</p>
+<p><strong>¿Por dónde empiezo?</strong> La guía tiene dos partes, una para cada público:</p>
+<ul>
+<li>Si eres el <strong>administrador</strong> que instala el módulo para que otros módulos usen la IA:
+ve a la <strong>PARTE 1 — Instalar y configurar (para administradores)</strong>.</li>
+<li>Si eres <strong>desarrollador de módulos</strong> y quieres dar funciones de IA a tu módulo sin
+pelear con proveedores ni claves API: ve a la <strong>PARTE 2 — Integrarlo con tu módulo
+(para desarrolladores)</strong>.</li>
+</ul>
+<p class="a_c"><img src="https://imasdeweb.com/UserFiles/Image/2026/aibridge-user-guide/defaults_es.png" alt="captura" /></p>
+<h3>Instalar y configurar (para administradores)</h3>
+<ul>
+<li><a href="#sec-1-01">Por qué AI-Bridge (y qué te da)</a></li>
+<li><a href="#sec-1-02">Instalar el módulo</a></li>
+<li><a href="#sec-1-03">Conectar tu primer proveedor</a></li>
+<li><a href="#sec-1-04">Proveedores propios y auto-alojados (Ollama, LM Studio, vLLM, OpenRouter…)</a></li>
+<li><a href="#sec-1-05">¿Ya tenías claves API en otros módulos? Llegan solas</a></li>
+<li><a href="#sec-1-06">Gestionar los modelos de cada proveedor</a></li>
+<li><a href="#sec-1-07">Modelos por defecto: quién responde a cada tarea</a></li>
+<li><a href="#sec-1-08">Probar la conexión: el Probador</a></li>
+<li><a href="#sec-1-09">Vigilar el uso: Llamadas API</a></li>
+<li><a href="#sec-1-10">Mantenerse al día</a></li>
+<li><a href="#sec-1-11">Preguntas frecuentes y problemas comunes</a></li>
+</ul>
+<h3>Integrarlo con tu módulo (para desarrolladores)</h3>
+<ul>
+<li><a href="#sec-2-01">Por qué integrarlo en vez de hacerlo a mano</a></li>
+<li><a href="#sec-2-02">Cómo funciona en 2 minutos</a></li>
+<li><a href="#sec-2-03">Quick-start: chat en 10 líneas</a></li>
+<li><a href="#sec-2-04">Los 3 estilos de integración (elige UNO)</a></li>
+<li><a href="#sec-2-05">Qué más hay (y dónde leerlo)</a></li>
+<li><a href="#sec-2-06">Declarar la dependencia en tu descriptor</a></li>
+<li><a href="#sec-2-07">El contrato completo (fuente única)</a></li>
+</ul>
+<h1>PARTE 1 — Instalar y configurar (para administradores)</h1>
+<p>Esta parte te lleva de cero a una instalación funcionando: instalar el módulo, conectar tu
+primer proveedor de IA, decidir qué modelos responde a cada tarea y aprender a vigilar el
+uso y mantener la instalación al día. Al terminar, cualquier módulo con IA de tu Dolibarr
+(Assistants, TicketPlus, AI Writer…) estará servido por AI-Bridge sin tocar nada más.</p>
+<p><a id="sec-1-01"></a></p>
+<h2>Por qué AI-Bridge (y qué te da)</h2>
+<p>Si usas módulos con IA en Dolibarr, antes o después te pasa lo mismo: cada módulo te pide
+su propia clave API, cada uno habla con su proveedor favorito, y cambiar de proveedor o de
+modelo significa repasar configuraciones sueltas por media instalación. AI-Bridge
+centraliza todo eso en un único lugar.</p>
+<table>
+<thead>
+<tr>
+<th>Beneficio</th>
+<th>Qué significa en la práctica</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Un solo sitio para toda tu IA</td>
+<td>Conectas cada proveedor una vez; Assistants, TicketPlus, AI Writer y cualquier módulo compatible usan esa misma conexión. Se acabaron las claves dispersas.</td>
+</tr>
+<tr>
+<td>Cero dependencia del proveedor</td>
+<td>¿Subieron el precio? ¿Apareció un modelo mejor? ¿Un proveedor te falla? Cambias de proveedor o de modelo desde el panel y todos los módulos lo heredan al instante.</td>
+</tr>
+<tr>
+<td>Privacidad total opcional</td>
+<td>Puedes conectar un servidor de IA local (Ollama, LM Studio, vLLM…): tus datos de negocio nunca salen de tu servidor y el coste de API es cero.</td>
+</tr>
+<tr>
+<td>Coste bajo control</td>
+<td>Cada llamada queda registrada (módulo, usuario, tokens, duración) y las respuestas de los modelos "razonadores" no se pierden a medias por recortes de presupuesto.</td>
+</tr>
+<tr>
+<td>Auditoría completa</td>
+<td>Sabes quién usó la IA, desde qué módulo, cuántos tokens costó y si alguna respuesta quedó cortada.</td>
+</tr>
+<tr>
+<td>Claves seguras y por empresa</td>
+<td>Las claves API se guardan cifradas, nunca se muestran completas ni se registran en logs, y cada empresa (multi-entity) de tu Dolibarr tiene su propia configuración.</td>
+</tr>
+<tr>
+<td>Fiabilidad</td>
+<td>Respuestas siempre con el mismo formato, reintentos automáticos ante caprichos del proveedor y mensajes de error que una persona puede leer (incluida la pista de "recarga créditos" de fal.ai).</td>
+</tr>
+<tr>
+<td>Gratuito</td>
+<td>El módulo es GPL-3 y no cuesta nada: solo pagas —si quieres— a tu proveedor de IA.</td>
+</tr>
+</tbody>
+</table>
+<p>La interfaz del módulo está disponible en 7 idiomas (español, inglés, catalán, alemán,
+francés, italiano y portugués).</p>
+<div class="block">
+<p><strong>¿Qué necesito?</strong> Un Dolibarr 15–24 con PHP 7.4+ y cURL, y una clave API de al menos un
+proveedor (o un servidor de IA local, que no requiere clave de pago). Nada más: los
+módulos consumidores no se configuran con IA — leen toda su configuración de aquí.</p>
+</div>
+<p><a id="sec-1-02"></a></p>
+<h2>Instalar el módulo</h2>
+<div class="block">
+<p><strong>Ámbito</strong>: listado de módulos + instalador externo (antes de que existan las pestañas del módulo).</p>
+</div>
+<ol>
+<li>Descarga el ZIP de la última versión desde la página oficial de
+<a href="https://github.com/caos30/dolibarr-aibridge/releases/latest">Releases de GitHub</a>.</li>
+<li>En Dolibarr, entra en <strong>Inicio → Configuración → Módulos</strong> y sube el ZIP desde la
+pestaña <em>Instalar módulo externo</em>. Sube el fichero tal cual: el instalador de Dolibarr
+solo acepta ZIPs cuyo nombre casen con <code>module_aibridge-X.Y.Z.zip</code> — si lo renombras
+(por ejemplo, a <code>aibridge-latest.zip</code>) lo rechazará.</li>
+<li>De vuelta en el listado de módulos, busca <strong>AI-Bridge</strong> y actívalo.</li>
+<li>Pulsa el botón <strong>Configurar</strong> de su fila: se abren las pestañas de AI-Bridge
+(<em>Proveedores</em>, <em>Probador</em>, <em>Llamadas API</em>, <em>Registro de cambios</em> y <em>Modelos por
+defecto</em>). Desde aquí se gestiona todo el módulo.</li>
+</ol>
+<p>Siguiente paso: <a href="#sec-1-03">conectar tu primer proveedor</a>.</p>
+<p><a id="sec-1-03"></a></p>
+<h2>Conectar tu primer proveedor</h2>
+<div class="block">
+<p><strong>Ámbito</strong>: pestaña Proveedores (admin/config.php).</p>
+</div>
+<p>Todo empieza en la pestaña <strong>Proveedores</strong>. Bajo la lista de proveedores conectados (que
+estará vacía la primera vez) está el catálogo <strong>Proveedores disponibles</strong>: OpenAI,
+Anthropic, Perplexity, DeepSeek, Mistral y fal.ai, cada uno en una fila con su logotipo.</p>
+<p class="a_c"><img src="https://imasdeweb.com/UserFiles/Image/2026/aibridge-user-guide/proveedores_es.png" alt="captura" /></p>
+<p>Para conectar uno:</p>
+<ol>
+<li>Pulsa el icono <strong>Obtener clave</strong>: abre la web del proveedor para crear tu clave API
+(se abre en otra pestaña).</li>
+<li>Pega la clave en el campo <strong>Clave API</strong> de su fila y pulsa <strong>Conectar</strong>.</li>
+<li>En ese momento AI-Bridge <strong>valida la clave en vivo</strong> contra el proveedor y recupera su
+lista real de modelos. Si la clave es incorrecta, verás el error del proveedor y no se
+guardará nada.</li>
+</ol>
+<p>Si la conexión funciona, verás el mensaje <em>"Conectado con &lt;proveedor&gt;: N modelos
+importados, M listos para usar"</em> seguido de un aviso destacado: <strong>"Revisa los modelos y
+desactiva los que no vayas a usar"</strong>, con un enlace directo a la tabla de modelos. Es
+normal que un proveedor devuelva cientos de modelos: los de tareas que AI-Bridge sabe
+servir (generación de texto, embeddings, generación de imágenes) llegan <strong>activos</strong>, y el
+resto quedan ocultos hasta que decidas lo contrario (ver <a href="#sec-1-06">gestionar modelos</a>).</p>
+<p>Si la clave se guardó pero la lista de modelos no se pudo recuperar (corte de red, por
+ejemplo), no pasa nada: entra en la ficha del proveedor y pulsa <strong>Resincronizar modelos</strong>.</p>
+<div class="block">
+<p>¿Usas varias empresas (entities) en tu Dolibarr? Cada empresa conecta sus propias claves
+y tiene sus propios modelos y preferencias: cambia de empresa y configura la suya.</p>
+</div>
+<p><a id="sec-1-04"></a></p>
+<h2>Proveedores propios y auto-alojados (Ollama, LM Studio, vLLM, OpenRouter…)</h2>
+<div class="block">
+<p><strong>Ámbito</strong>: pestaña Proveedores → formulario Proveedor personalizado (admin/config.php).</p>
+</div>
+<p>¿Quieres que los datos de tu negocio <strong>nunca salgan de tu servidor</strong>? ¿O usas un proveedor
+que no está en el catálogo? La sección <strong>Proveedor personalizado</strong> de la pestaña
+<strong>Proveedores</strong> conecta cualquier endpoint compatible con los dos protocolos estándar de
+la industria:</p>
+<ul>
+<li><strong>OpenAI-compatible</strong> (el más común): Ollama (<code>http://localhost:11434/v1</code>), LM Studio,
+vLLM, OpenRouter y casi cualquier servicio auto-alojado moderno.</li>
+<li><strong>Anthropic-compatible</strong>: servidores que replican la API de mensajes de Anthropic.</li>
+</ul>
+<p>Solo se piden tres cosas: una <strong>etiqueta</strong> para identificarlo, el <strong>protocolo</strong> y la <strong>URL
+base</strong> (debe empezar por <code>http://</code> o <code>https://</code>). La clave API va aparte, en el mismo
+formulario; si tu servidor local no exige clave, pon un valor cualquiera.</p>
+<p class="a_c"><img src="https://imasdeweb.com/UserFiles/Image/2026/aibridge-user-guide/proveedor-custom_es.png" alt="captura" /></p>
+<p>Ventajas de un servidor local:</p>
+<ul>
+<li><strong>Privacidad absoluta</strong>: los prompts y los datos de tus clientes no salen de tu empresa.</li>
+<li><strong>Coste cero por llamada</strong>: sin facturas de tokens.</li>
+<li><strong>Los mismos verbos para tus módulos</strong>: para Assistants, TicketPlus o AI Writer da igual
+que detrás haya GPT, Mistral o tu Ollama de la oficina — el panel decide quién responde.</li>
+</ul>
+<div class="block">
+<p>Nota técnica: el catálogo está abierto — un "proveedor" para AI-Bridge son datos (protocolo</p>
+<ul>
+<li>URL + clave), no código. Por eso un endpoint nuevo casi nunca requiere actualizar el
+módulo: solo dos protocolos sirven a todos los proveedores del mundo.</li>
+</ul>
+</div>
+<p><a id="sec-1-05"></a></p>
+<h2>¿Ya tenías claves API en otros módulos? Llegan solas</h2>
+<div class="block">
+<p><strong>Ámbito</strong>: pestaña Proveedores → sección Importar claves API de otros módulos (admin/config.php).</p>
+</div>
+<p>Si tu instalación ya usa módulos con IA —Assistants, AI Writer o TicketPlus— y ellos
+guardaban sus propias claves API, no tienes que reconfigurar nada: <strong>cada módulo migra
+sus claves a AI-Bridge por su cuenta</strong>, una sola vez por empresa y de forma no destructiva,
+en cuanto detecta AI-Bridge instalado (cuando el módulo se activa o se actualiza con
+AI-Bridge presente).</p>
+<p>¿Prisa por tenerlas conectadas ya (por ejemplo, si instalaste AI-Bridge después)? La
+sección <strong>Importar claves API de otros módulos</strong>, al pie de la pestaña <strong>Proveedores</strong>,
+detecta esas claves y las conecta <strong>con un clic</strong> por fila (botón <em>Importar clave</em>), con
+el mismo resultado y la misma garantía: las constantes originales de esos módulos
+<strong>nunca se modifican</strong>, solo se leen.</p>
+<p><a id="sec-1-06"></a></p>
+<h2>Gestionar los modelos de cada proveedor</h2>
+<div class="block">
+<p><strong>Ámbito</strong>: ficha de un proveedor (pestaña Proveedores → nombre del proveedor; admin/provider.php).</p>
+</div>
+<p>La ficha de un proveedor es su centro de mando: lista de modelos, capacidades, logotipo y
+las operaciones de mantenimiento. La tabla puede ser larga (un proveedor puede ofrecer
+cientos de modelos), y está pensada para ordenarla en pocos gestos.</p>
+<p class="a_c"><img src="https://imasdeweb.com/UserFiles/Image/2026/aibridge-user-guide/proveedor-ficha_es.png" alt="captura" /></p>
+<h3>Utilizable y Visible</h3>
+<p>Cada modelo tiene dos interruptores:</p>
+<ul>
+<li><strong>Utilizable</strong>: marca los modelos que pueden responder — es lo que ven los módulos y lo
+que consulta el "(automático)" de <a href="#sec-1-07">Modelos por defecto</a>. El checkbox maestro
+de la cabecera activa o desactiva toda la columna de golpe.</li>
+<li><strong>Visible</strong>: solo controla qué modelos se muestran en ESTA ficha (útil para esconder de
+la vista lo que sabes que no usarás, sin tocar lo demás).</li>
+</ul>
+<p>Al conectar un proveedor, los modelos de tareas que AI-Bridge sabe servir (texto,
+embeddings, imágenes) llegan activos, y las familias que no corresponden a ninguna tarea
+(voz, "other"…) llegan ocultos: el enlace <strong>"Mostrar N modelos ocultos"</strong> los saca a la
+luz por si alguno te interesa.</p>
+<h3>Activar u ocultar en bloque</h3>
+<p>El bloque <strong>"Activar u ocultar todos los modelos de un tipo"</strong> aplica una acción
+(<em>Activar todos</em> / <em>Ocultar todos</em>) a todos los modelos de un tipo elegido, de una vez.
+Pensado para dos momentos: deshacer una activación masiva de la que te arrepientes, y
+ordenar instalaciones grandes sin marcar casillas una a una. Desactivar lo que no uses
+deja limpios los selectores de los módulos y evita sorpresas.</p>
+<h3>Capacidades de cada modelo</h3>
+<p>Los flags editables por modelo — <strong>Visión</strong> (acepta imágenes), <strong>Razonamiento</strong>,
+<strong>Búsqueda web</strong> y <strong>Salida máx.</strong> — se deducen automáticamente del nombre del modelo y
+puedes corregirlos a mano. Quien ofrece elegir modelo en su configuración usa estos flags
+para filtrar (por ejemplo, un chatbot con imágenes solo propondrá modelos con visión).</p>
+<h3>Mantenimiento de la ficha</h3>
+<ul>
+<li><strong>Resincronizar modelos</strong>: trae la lista actual del proveedor. Conserva tus decisiones
+(utilizable/visible/capacidades) de los modelos que siguen existiendo y elimina los que
+el proveedor ya no ofrece.</li>
+<li><strong>Logotipo del proveedor</strong>: subir, sustituir o quitar (PNG o SVG sin scripts, máx
+100 KB; se guarda en la base de datos, no como fichero).</li>
+<li><strong>Cambiar la clave API</strong>: si rotas la clave en el proveedor, cambia aquí — se revalida
+en vivo y se resincronizan los modelos.</li>
+<li><strong>Eliminar</strong> el proveedor: solo desde la ficha y con confirmación (borra proveedor,
+modelos y clave almacenada). Deliberadamente no hay botón de eliminar en los listados:
+la eliminación es una operación poco frecuente y merece un alto en la ficha.</li>
+</ul>
+<p><a id="sec-1-07"></a></p>
+<h2>Modelos por defecto: quién responde a cada tarea</h2>
+<div class="block">
+<p><strong>Ámbito</strong>: pestaña Modelos por defecto (admin/defaults.php); consts por entity
+<code>AIBRIDGE_DEF_MODEL_{CHAT,IMAGE,EMBED}</code>.</p>
+</div>
+<p>La pestaña <strong>Modelos por defecto</strong> responde a una pregunta simple: cuando un módulo pide
+"texto", "imágenes" o "embeddings" sin elegir proveedor, ¿quién responde?</p>
+<table>
+<thead>
+<tr>
+<th>Tarea de IA</th>
+<th>Para qué se usa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Generación de texto</strong></td>
+<td>Resúmenes, traducciones, chatbots, clasificación…</td>
+</tr>
+<tr>
+<td><strong>Generación de imágenes</strong></td>
+<td>Ilustraciones e iconos (vía el proveedor de imágenes conectado)</td>
+</tr>
+<tr>
+<td><strong>Embeddings de texto</strong></td>
+<td>Búsqueda semántica y RAG (por ejemplo, TicketPlus)</td>
+</tr>
+</tbody>
+</table>
+<p>En cada tarea eliges <strong>proveedor + modelo</strong>, o dejas <strong>(automático)</strong>: responde el primer
+proveedor activo con un modelo utilizable de ese tipo (para imágenes solo se consideran
+proveedores de imagen). Si cambias de opinión en el futuro, se cambia aquí — ningún módulo
+queda atado a lo que era ayer.</p>
+<p>La fila <strong>"En uso ahora mismo"</strong> te dice qué respondería HOY sin hacer ninguna llamada:
+"por defecto fijado aquí" (tu elección) o "primer proveedor disponible" (el automático en
+marcha). Y si un modelo fijado desaparece del proveedor, el automático entra sin drama:
+nunca hay un error por un default caducado.</p>
+<p>¿Una tarea sin nada disponible? La propia tabla lo avisa ("Todavía no hay nada disponible
+para esta tarea") y te enlaza a las fichas de los proveedores activos para activar al
+menos un modelo de ese tipo (<a href="#sec-1-06">gestionar modelos</a>).</p>
+<div class="block">
+<p>Este es el corazón del uso sin configuración: los módulos "que no quieren ocuparse de
+proveedores" llaman sin especificar y reciben el defecto de cada tarea. Si quieres
+controlar coste o calidad, esta pestaña es tu palanca — lo que fijes aquí lo heredan
+todos. (La vista del desarrollador está en la PARTE 2.)</p>
+</div>
+<p><a id="sec-1-08"></a></p>
+<h2>Probar la conexión: el Probador</h2>
+<div class="block">
+<p><strong>Ámbito</strong>: pestaña Probador (admin/tester.php).</p>
+</div>
+<p>El Probador es tu banco de pruebas: envía un prompt real y muestra la respuesta, usando
+EXACTAMENTE el mismo camino que usarán tus módulos (la fachada de AI-Bridge). Si el
+Probador responde bien, las funciones de IA de Assistants, TicketPlus o AI Writer también
+lo harán.</p>
+<p class="a_c"><img src="https://imasdeweb.com/UserFiles/Image/2026/aibridge-user-guide/tester_es.png" alt="captura" /></p>
+<ul>
+<li><strong>Proveedor y Modelo</strong>: dos listas dependientes (al elegir proveedor, la lista de
+modelos se filtra sola, sin recargar la página) con solo modelos utilizables. Al entrar
+viene precargado con el modelo por defecto de Generación de texto
+(<a href="#sec-1-07">Modelos por defecto</a>).</li>
+<li><strong>Mensaje de sistema</strong> (opcional) y <strong>Prompt</strong> (obligatorio): la pregunta.</li>
+<li><strong>Máx. tokens</strong> y <strong>Temperatura</strong> (opcionales): recuerda que máx. tokens es una guía de
+tamaño, no un corte duro (<a href="#sec-1-11">por qué</a>).</li>
+<li><strong>Enviar</strong> muestra el <strong>Resultado</strong> y el consumo de tokens de la llamada.</li>
+</ul>
+<p>Las pruebas quedan registradas en <a href="#sec-1-09">Llamadas API</a> con el módulo consumidor
+"<strong>aibridge-tester</strong>": así distingues tus experimentos del uso real de los módulos.</p>
+<p>Úsalo tras conectar un proveedor nuevo, tras cambiar el modelo por defecto, o cuando un
+módulo te diga "IA no disponible": separa si el problema está en AI-Bridge (aquí falla
+también) o en el módulo consumidor (aquí funciona).</p>
+<p><a id="sec-1-09"></a></p>
+<h2>Vigilar el uso: Llamadas API</h2>
+<div class="block">
+<p><strong>Ámbito</strong>: pestaña Llamadas API (admin/calls.php); tabla <code>llx_aibridge_calls</code> por entity.</p>
+</div>
+<p>Cada llamada que cualquier módulo hace a un proveedor de IA queda registrada aquí: es tu
+contador y tu auditoría en una sola tabla.</p>
+<p class="a_c"><img src="https://imasdeweb.com/UserFiles/Image/2026/aibridge-user-guide/calls_es.png" alt="captura" /></p>
+<ul>
+<li><strong>Quién y desde dónde</strong>: fecha, <strong>usuario</strong> y <strong>módulo consumidor</strong> de cada llamada.</li>
+<li><strong>Qué y cuánto</strong>: proveedor, modelo, <strong>tokens</strong> de entrada y salida, y duración en ms
+(las llamadas de más de 30 segundos se resaltan en amarillo).</li>
+<li><strong>Cómo terminó</strong>: la columna <strong>Motivo de finalización</strong> — terminó con normalidad
+(<code>stop</code>), la respuesta quedó <strong>cortada</strong> por el presupuesto de salida (<code>length</code> /
+<code>max_tokens</code>, resaltada para verla de un vistazo) o el modelo pidió ejecutar una
+herramienta (<code>tool_calls</code>).</li>
+</ul>
+<p>Las columnas se ordenan: en dos clics sabes qué usuario o qué módulo está consumiendo más
+tokens, y si alguna respuesta está llegando cortada.</p>
+<h3>Vaciar registros más antiguos</h3>
+<p>El log crece con el uso y aquí lo gobiernas con una sola operación: <strong>"Vaciar registros
+más antiguos"</strong> te deja elegir el periodo a conservar (última semana … últimos 12 meses),
+pide confirmación, elimina lo anterior y <strong>queda fijado como retención automática</strong> ("Retención
+automática actual: N días"). A partir de ahí la limpieza se mantiene sola, sin tareas
+programadas: de vez en cuando, al registrarse una llamada, se purga lo caducado.</p>
+<p><a id="sec-1-10"></a></p>
+<h2>Mantenerse al día</h2>
+<div class="block">
+<p><strong>Ámbito</strong>: pestaña Registro de cambios (admin/changelog.php) + alerta de actualización
+(config.php y listado de módulos).</p>
+</div>
+<p>AI-Bridge avisa solo cuando hay versión nueva, con dos señales:</p>
+<ul>
+<li><strong>Insignia en el listado de módulos</strong> y <strong>alerta en la configuración</strong>: "Existen
+actualizaciones para este módulo".</li>
+<li>La pestaña <strong>Registro de cambios</strong> pregunta SIEMPRE al servidor de releases: ahí ves las
+novedades de la última versión publicada con <strong>tu versión instalada marcada en rojo</strong>,
+y el enlace a la página oficial de <a href="https://github.com/caos30/dolibarr-aibridge/releases">Releases de GitHub</a>.</li>
+</ul>
+<p>Actualizar es el mismo gesto que instalar (<a href="#sec-1-02">Instalar el módulo</a>): bajar el ZIP
+nuevo de Releases y subirlo. La configuración (proveedores, claves, modelos, modelos por
+defecto) y el histórico de llamadas se conservan.</p>
+<div class="block">
+<p>Consejo: mira el registro de cambios antes de actualizar — cada versión cuenta en
+lenguaje llano qué mejora o corrige.</p>
+</div>
+<p><a id="sec-1-11"></a></p>
+<h2>Preguntas frecuentes y problemas comunes</h2>
+<div class="block">
+<p><strong>Ámbito</strong>: transversal — cada respuesta enlaza a la sección que lo explica a fondo.</p>
+</div>
+<p><strong>¿Son seguras mis claves API?</strong></p>
+<p>Sí. Se guardan <strong>cifradas</strong> en la base de datos (es la convención propia de Dolibarr para
+constantes acabadas en <code>_KEY</code>), nunca se muestran completas (si acaso, un aperitivo del
+estilo <code>sk-...abcd</code>), nunca se escriben en los logs, y cada empresa tiene las suyas
+(<a href="#sec-1-01">beneficios</a>).</p>
+<p><strong>No puedo subir el ZIP al instalarlo</strong></p>
+<p>Dolibarr solo acepta instaladores llamados <code>module_aibridge-X.Y.Z.zip</code>: no renombres el
+fichero descargado de <a href="https://github.com/caos30/dolibarr-aibridge/releases">Releases</a>.
+(<a href="#sec-1-02">Instalar el módulo</a>)</p>
+<p><strong>"Todavía no hay proveedor activo con modelos utilizables para esta tarea"</strong></p>
+<p>El proveedor está conectado, pero no tiene ningún modelo ACTIVO de ese tipo: entra en su
+ficha y activa al menos uno (<a href="#sec-1-06">gestionar modelos</a>) — el activado en bloque por
+tipo lo resuelve en un clic.</p>
+<p><strong>fal.ai dice "User is locked. Reason: TOP_UP"</strong></p>
+<p>La cuenta de fal.ai se quedó sin créditos y bloquea la generación de imágenes. Recarga en
+su panel de facturación — el propio mensaje de error de AI-Bridge ya te da el enlace. No
+hay nada que reparar en Dolibarr.</p>
+<p><strong>¿Por qué el límite de tokens de salida ("Máx. tokens") es aproximado?</strong></p>
+<p>Porque los modelos razonadores gastan parte del presupuesto "pensando" de forma
+invisible: un corte duro dejaría respuestas a medias (o directamente vacías). AI-Bridge
+convierte tu cifra en una guía de tamaño que el modelo entiende y <strong>nunca poda</strong> la
+respuesta. Si necesitas textos cortos, pídelo en el propio mensaje.</p>
+<p><strong>¿Hay streaming (ver la respuesta palabra a palabra)?</strong></p>
+<p>No. Las llamadas son síncronas: esperan y devuelven la respuesta completa. Para los usos
+de los módulos de Dolibarr (resúmenes, chatbots, embeddings) es el modo adecuado.</p>
+<p><strong>¿Puedo usar IA sin internet, o sin dar datos a terceros?</strong></p>
+<p>Sí: conecta un servidor local como Ollama o LM Studio (<a href="#sec-1-04">proveedores
+auto-alojados</a>). Tus datos nunca salen de tu servidor y el coste por llamada
+es cero.</p>
+<h1>PARTE 2 — Integrarlo con tu módulo (para desarrolladores)</h1>
+<p>Si desarrollas (o adaptas) un módulo Dolibarr con funciones de IA, AI-Bridge te da chat,
+embeddings, imágenes y capacidades de razonamiento con <strong>cualquier</strong> proveedor que el
+administrador haya conectado —OpenAI, Anthropic, Mistral, DeepSeek, Perplexity, fal.ai o
+un servidor local— sin escribir un solo cliente HTTP, sin tocar claves API y sin casarte
+con ningún proveedor.</p>
+<p>Son unas pocas líneas de código y una decisión: qué hace tu módulo cuando la IA no está
+disponible. Esta parte es la puerta de entrada; el contrato técnico completo vive en
+<a href="https://github.com/caos30/dolibarr-aibridge"><code>INTEGRATION.md</code></a> en la raíz del repositorio
+del módulo (escrito para humanos y para agentes IA).</p>
+<p><a id="sec-2-01"></a></p>
+<h2>Por qué integrarlo en vez de hacerlo a mano</h2>
+<p>La alternativa a AI-Bridge es escribir tu propio cliente HTTP contra un proveedor: gestionar
+la clave API de tu módulo (constantes, cifrado, enmascarado, formulario), implementar un
+protocolo distinto por cada proveedor, parsear respuestas y errores que no se parecen entre
+sí, mantener un catálogo de modelos que caduca a los tres meses, y aprender a base de bugs
+las peculiaridades de los modelos razonadores. Todo eso ya está hecho aquí, compartido por
+todo el ecosistema.</p>
+<table>
+<thead>
+<tr>
+<th>Hazlo tú</th>
+<th>Con AI-Bridge</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gestionar claves API en tu módulo (UI, cifrado, masking)</td>
+<td>Cero: el administrador las conecta una vez, cifradas y por empresa</td>
+</tr>
+<tr>
+<td>Un cliente por protocolo (<code>chat/completions</code> vs <code>/v1/messages</code>)</td>
+<td>Un verbo: <code>chat()</code>, <code>embed()</code>, <code>image()</code></td>
+</tr>
+<tr>
+<td>Parsear <code>choices[0]</code> vs <code>content[0]</code> + errores distintos por proveedor</td>
+<td>Respuesta normalizada única; <strong>nunca excepciones</strong> (siempre <code>ok=false</code> + error legible)</td>
+</tr>
+<tr>
+<td>Catálogo de modelos propio, desfasado y a mano</td>
+<td>Autodetección viva por <code>GET /models</code> + pickers con capacidades y precios</td>
+</tr>
+<tr>
+<td>Telemetría propia si la necesitas</td>
+<td>Registrada de serie (tokens, latencia, módulo consumidor)</td>
+</tr>
+<tr>
+<td>Robustez aprendida a base de incidentes (reintentos, modelos razonadores, prompt caching)</td>
+<td>Baked-in y compartida: lo que se arregla aquí, se arregla para todos</td>
+</tr>
+<tr>
+<td>Acoplamiento a un proveedor</td>
+<td>El administrador cambia de proveedor sin tocar tu módulo</td>
+</tr>
+</tbody>
+</table>
+<p>El módulo es gratuito (GPL-3), compatible con Dolibarr 15–24 y PHP 7.4+, sin dependencias
+más allá de cURL, y <code>Assistants</code>, <code>TicketPlus</code> y <code>AI Writer</code> ya lo usan en producción.</p>
+<div class="block">
+<p><strong>¿Qué necesito?</strong> AI-Bridge instalado y con al menos un proveedor conectado (PARTE 1) y
+declarar la dependencia en tu módulo (<a href="#sec-2-06">cómo</a>).</p>
+</div>
+<p><a id="sec-2-02"></a></p>
+<h2>Cómo funciona en 2 minutos</h2>
+<p>Tu módulo solo conoce <strong>la fachada</strong>: la clase <code>AIBridge</code> (archivo
+<code>class/AIBridge.class.php</code>), que es la ÚNICA API pública del módulo y la única con garantía
+de estabilidad (semver). Todo lo demás del módulo es interno y puede cambiar sin aviso.</p>
+<p>Tres ideas y ya estás dentro:</p>
+<ol>
+<li><strong>Pides tareas, no proveedores.</strong> Los verbos son <code>chat()</code> (texto: resumir, traducir,
+clasificar, responder con contexto RAG…), <code>embed()</code> (vectores para similitud/RAG) e
+<code>image()</code> (generación de imágenes con fal.ai). El proveedor es un detalle del
+administrador.</li>
+<li><strong>El administrador decide quién responde.</strong> En la pestaña <em>Modelos por defecto</em> (PARTE 1,
+<a href="#sec-1-07">sec-1-07</a>) fija un modelo por cada tarea; tu módulo llama sin especificar
+proveedor y todo funciona. La utilidad <code>defaultModel('chat')</code> te dice ANTES de llamar
+qué respondería (o si no hay IA disponible, para ocultar tus funciones con elegancia).</li>
+<li><strong>Nunca hay excepciones.</strong> Toda llamada devuelve un array; en caso de fallo
+<code>ok=false</code> y <code>error</code> legible. Tu módulo decide su degradación (ocultar la función IA,
+mostrar aviso, seguir sin IA…).</li>
+</ol>
+<p>Detalles que importan: todo es <strong>por empresa</strong> (entity) — cada una tiene sus claves y sus
+defectos; cada llamada queda <strong>telemetrizada</strong> con tu etiqueta de módulo (parámetro
+<code>consumer</code> — envíalo SIEMPRE); y las llamadas son <strong>síncronas</strong> (sin streaming).</p>
+<p><a id="sec-2-03"></a></p>
+<h2>Quick-start: chat en 10 líneas</h2>
+<p>El estilo recomendado es <strong>zero-config</strong> (estilo 1 de <a href="#sec-2-04">los tres</a>): tu módulo
+no sabe nada de proveedores y hereda lo que el administrador configure.</p>
+<pre><code class="language-php">dol_include_once('/aibridge/class/AIBridge.class.php');
+
+// ¿Hay IA disponible? {ok, provider, model, source} — para ocultar funciones si no
+$def = AIBridge::defaultModel('chat');
+
+$result = AIBridge::chat('', array(
+    array('role' =&gt; 'user', 'content' =&gt; 'Resume en un párrafo: '.$texto),
+), array('consumer' =&gt; 'mimodulo'));          // etiqueta de auditoría: TU módulo
+
+if (!empty($result['ok'])) {
+    $resumen = $result['text'];               // la respuesta
+    // $result['usage']['in'/'out'], $result['finish_reason'], $result['model']…
+} else {
+    // IA no disponible o error: $result['error'] es legible
+    // degrada con elegancia (aviso al admin, función oculta, flujo sin IA…)
+}</code></pre>
+<p>Eso es todo: responde el modelo por defecto de <strong>Generación de texto</strong>. El <code>''</code> como
+proveedor significa "el default del administrador"; <code>max_tokens</code>, <code>temperature</code>, <code>system</code>,
+imágenes en los mensajes y más opciones van en <code>$options</code> (ver INTEGRATION.md §4.1).</p>
+<div class="block">
+<p>Regla de oro: <code>consumer</code> SIEMPRE con el nombre de tu módulo — es la etiqueta con la que
+el administrador verá tus llamadas en la telemetría (<a href="#sec-1-09">Llamadas API</a>).</p>
+</div>
+<p><a id="sec-2-04"></a></p>
+<h2>Los 3 estilos de integración (elige UNO)</h2>
+<table>
+<thead>
+<tr>
+<th>Estilo</th>
+<th>Tu módulo dice</th>
+<th>Cuándo usarlo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Zero-config</strong> (recomendado por defecto)</td>
+<td>"Traduce/resume/genera con lo que el administrador haya configurado"</td>
+<td>La mayoría de los casos: sin UI de configuración, sin conocer proveedores</td>
+</tr>
+<tr>
+<td>Picker de modelos</td>
+<td>"Que el administrador elija proveedor+modelo PARA ESTA función mía"</td>
+<td>Funciones con elección por función (chatbots, redactores): <code>models()</code> te da la lista con capacidades y precios</td>
+</tr>
+<tr>
+<td>Proveedor explícito</td>
+<td>"Llama exactamente a este proveedor"</td>
+<td>Raro: lógica atada a una capacidad de un vendedor concreto</td>
+</tr>
+</tbody>
+</table>
+<p>Los tres conviven bien: un módulo puede ser zero-config para resúmenes y ofrecer picker en
+su chatbot. Los ejemplos de cada estilo están en INTEGRATION.md (§3, §5).</p>
+<p><a id="sec-2-05"></a></p>
+<h2>Qué más hay (y dónde leerlo)</h2>
+<p>Resumen de las capacidades avanzadas de la fachada. El detalle con ejemplos listos para
+copiar vive en <a href="https://github.com/caos30/dolibarr-aibridge">INTEGRATION.md</a> — esta guía
+no lo duplica, para que nunca se desincronicen.</p>
+<ul>
+<li><strong>Multimodal / visión</strong> — las imágenes en los mensajes se aceptan en cualquier formato
+conocido (base64, data-URI, <code>image_url</code>) y el conector las traduce al dialecto del
+proveedor: tu módulo no sabe qué protocolo hay detrás. (§4.1)</li>
+<li><strong>Tool-calling</strong> — round-trip completo y normalizado: la respuesta trae <code>tool_calls</code>
+(<code>id</code>, <code>name</code>, <code>args</code> ya decodificados), tu módulo ejecuta sus herramientas y devuelve
+el historial extendido. Declaras las funciones en el formato universal de OpenAI y
+funcionan contra cualquier proveedor — el conector Anthropic las traduce a su dialecto.
+(§4.1)</li>
+<li><strong>Embeddings en lote + matemática de similitud</strong> — <code>embed()</code> acepta un array de textos
+y devuelve los vectores en orden; <code>emb_similarity()</code> y <code>emb_most_similar()</code> son las dos
+primitivas que todo RAG necesita (coseno por defecto, top-N), calculadas localmente:
+sin red ni base de datos. El chunking y la persistencia siguen siendo tuyos. (§4.2–4.3)</li>
+<li><strong>Generación de imágenes</strong> — <code>image()</code> con el plugin de fal.ai: devuelve URL, dimensiones
+y seed; descarga el fichero si quieres conservarlo. (§4.4)</li>
+<li><strong>Pickers de modelos</strong> — <code>models('conversation')</code> (también <code>'embeddings'</code>,
+<code>'image-gen'</code>) devuelve proveedor, etiqueta, modelo, flags de capacidad (visión,
+razonamiento, búsqueda web) y precios best-effort, para construir tu propia UI de
+elección. (§5)</li>
+</ul>
+<p><a id="sec-2-06"></a></p>
+<h2>Declarar la dependencia en tu descriptor</h2>
+<p>Dos modos, y la regla para elegir (decisión D1 del ecosistema): dependencia dura SOLO si
+la IA es esencial para TODA actividad de tu módulo; en cualquier otro caso, soft-check.</p>
+<p><strong>Dependencia dura</strong> — tu módulo no se puede activar sin AI-Bridge (caso Assistants o
+AI Writer: sin IA no queda nada en pie):</p>
+<pre><code class="language-php">$this-&gt;depends = array('modAibridge');  // en el constructor de modTuModulo</code></pre>
+<p><strong>Soft-check</strong> (recomendado por defecto) — sin <code>depends</code>: comprobar en runtime y degradar
+con un mensaje claro, mientras el resto de funciones no-IA siguen vivas (caso TicketPlus,
+cuyo HelpDesk público funciona con AI-Bridge apagado):</p>
+<pre><code class="language-php">$ai_available = false;
+if (!empty($conf-&gt;aibridge-&gt;enabled)) {
+    dol_include_once('/aibridge/class/AIBridge.class.php');
+    if (class_exists('AIBridge')) $ai_available = AIBridge::defaultModel('chat')['ok'];
+}
+if (!$ai_available) {
+    // oculta/desactiva tus funciones IA con un mensaje al administrador:
+    // "requiere AI-Bridge con un proveedor conectado"
+}</code></pre>
+<p>¿Y si usas una primitiva nueva (por ejemplo <code>emb_similarity</code>) y tu módulo puede convivir
+con versiones antiguas de AI-Bridge (instalaciones Dolistore mezcladas)? Guard con
+<code>method_exists('AIBridge', 'emb_similarity')</code> y un fallback propio. (INTEGRATION.md §6)</p>
+<p><a id="sec-2-07"></a></p>
+<h2>El contrato completo (fuente única)</h2>
+<p>La guía NO duplica el contrato técnico: la fuente única es
+<a href="https://github.com/caos30/dolibarr-aibridge"><code>INTEGRATION.md</code></a>, en la raíz del repositorio
+del módulo (si lo tienes instalado, también en <code>htdocs/custom/aibridge/INTEGRATION.md</code>).
+Está escrito para humanos <strong>y para agentes IA</strong> — si tu desarrollo es asistido, dale el
+fichero a tu agente tal cual.</p>
+<p>Lo que INTEGRATION.md te garantiza y esta guía solo apunta:</p>
+<ul>
+<li><strong>Semver solo sobre la fachada</strong> <code>AIBridge</code>: los métodos públicos no cambian de forma
+sin cambio de major; el resto es interno.</li>
+<li><strong>Nunca excepciones</strong>: toda llamada devuelve array; el fallo es <code>{ok:false, error}</code>.</li>
+<li><strong>Toda llamada telemetrizada</strong> con tu <code>consumer</code> tag: el administrador ve coste y
+latencia por módulo.</li>
+<li><strong>Configuración por empresa</strong> (entity) y llamadas <strong>síncronas</strong> (sin streaming).</li>
+<li>Funciona igual desde <code>htdocs/module/</code> y <code>htdocs/custom/module/</code>.</li>
+</ul>

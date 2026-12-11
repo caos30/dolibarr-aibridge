@@ -1,6 +1,6 @@
 # AI-Bridge for Dolibarr
 
-**Shared AI connectivity layer for Dolibarr 15–23** (free module, GPL-3).
+**Shared AI connectivity layer for Dolibarr 15–24** (free module, GPL-3).
 
 AI-Bridge decouples Dolibarr modules from AI providers:
 
@@ -38,7 +38,7 @@ Semver applies to the facade only; everything else is `@internal`.
 
 ## Requirements
 
-- Dolibarr 15–23
+- Dolibarr 15–24
 - PHP 7.4+
 - cURL
 

@@ -20,7 +20,7 @@ If anything contradicts it, the doc wins (after being updated).
 
 1. **Facade is sacred**: `class/AIBridge.class.php` is `@stable` with semver. Only ADD
    methods/signals; never break signatures or normalized response shapes.
-2. **Compat 15–23, PHP 7.4+**: NO core APIs newer than v15. Use `$conf->aibridge->enabled`
+2. **Compat 15–24, PHP 7.4+**: NO core APIs newer than v15. Use `$conf->aibridge->enabled`
    (never `isModEnabled()`), `dol_include_once()`, `dol_buildpath()`, `dol_escape_htmltag()`.
    Never hardcode `custom/` in paths.
 3. Code, comments and lang files structure: **English** (public Dolistore module). GPL-3

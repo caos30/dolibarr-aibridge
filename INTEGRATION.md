@@ -14,7 +14,7 @@ You never handle API keys, endpoints, protocols or model catalogs.
 - Facade: `class/AIBridge.class.php` — the ONLY public API (**@stable**, semver)
 - Everything else in the module is `@internal` and may change without notice
 
-Requirements: Dolibarr 15–23, PHP 7.4+, module `aibridge` installed and enabled, at least one
+Requirements: Dolibarr 15–24, PHP 7.4+, module `aibridge` installed and enabled, at least one
 provider connected by the admin. Works from `htdocs/module/` or `htdocs/custom/module/`.
 
 ## 2. The 3 integration styles (pick ONE)
