@@ -80,6 +80,7 @@ MISMO nombre (verificado por HEAD: 404 el 10-dic).
 | `proveedor-custom_*.png` | Formulario **Proveedor personalizado** (etiqueta/protocolo/URL base/clave) | sec-1-04 |
 | `tester_*.png` | Pestaña **Probador** con una prueba hecha (respuesta y tokens visibles) | sec-1-08 |
 | `calls_*.png` | Pestaña **Llamadas API** con registros (finish_reason ≠ stop resaltado) | sec-1-09 |
+| `import-keys_*.png` | Recuadro **"Importar claves API de otros módulos"** (solo visible con claves pendientes — capturado en una instalación que las tenía) | sec-1-05 |
 
 Registro de cambios: **sin captura** (decisión Sergi 10-dic — la sección se explica con
 texto y enlaza a Releases de GitHub).
@@ -106,10 +107,24 @@ texto y enlaza a Releases de GitHub).
 
 ## Pendientes
 
-- ~~REVOCAR la api_key~~ — HECHO (Sergi, tras la publicación del 10-dic).
-- ~~Imágenes de cabecera~~ — HECHAS (Sergi: 120/121/122.jpg subidas).
-- ~~Commit del repo~~ — HECHO 10-dic: compat 15-24 + guía trilingüe (Gitea Dolibarr/AIBridge).
+- **Republicar parche import-keys** (11-dic): la fuente es/en/fr de `10-parte-1/05-importar-claves`
+  ya lleva la precisión del recuadro (visible SOLO con claves pendientes; desaparece al importar
+  o al conectar el proveedor por la vía normal) + capturas `img/import-keys_*.png` (en servidor,
+  200). Builds regenerados con el parche. **Publicación DIFERIDA** por decisión de Sergi tras la
+  colisión de sesiones del 11-dic (ver §Incidente).
+- ⚠️ **REVOCAR la nueva api_key** (regenerada 11-dic) justo después de esa republicación.
 - ~~Packaging~~ — DECIDIDO (Sergi 10-dic): los ZIPs de release EXCLUYEN `docs/user-guides/`
   (no aportan al instalador y ocupan). Aplicarlo en cada empaquetado.
 - Fase 2 (opcional, patrón TicketPlus): chatbot sobre la propia guía con las secciones Q&A.
 - Al cambiar contenido publicado: regenerar + `articles_update` + verificar 0-diff (§Publicación).
+
+## Incidente 11-dic: colisión de sesiones (registro)
+
+La sesión paralela de Sergi (la de la guía TicketPlus) reestructuró este árbol a las 11:57
+(estilo `10-para-que/`+`20-como/`, sin PARTE dev, intro sobria) sin saber que la guía ya
+estaba publicada. Revertido el mismo día con **backup completo** en
+`/tmp/opencode/aibridge-paralela-backup-20261211/` (19 ficheros: su README, scripts, intro,
+esqueletos es y sus 3 ficheros de importación). Nada perdido; la información del importador
+de esa sesión ya vive en la estructura publicada (sec-1-05). Regla reforzada: SOLO una
+sesión escribe en este árbol a la vez, y cualquier estado se contrasta con `git status`
+antes de creerlo.

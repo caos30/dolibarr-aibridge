@@ -482,3 +482,21 @@ dev, no release) → **debut Dolistore = 24.0.0 sobre dolibarr24**.
   120-122.jpg hechas por Sergi.
 - **El ZIP de releases EXCLUYE docs/user-guides/** (decisión Sergi 10-dic): las fuentes de
   la guía web no aportan nada al instalador y ocupan. Aplicarlo en cada empaquetado.
+
+## Sesión 11-dic-2026: precisión del importador + colisión de sesiones revertida
+
+- Sergi verificó en vivo el comportamiento del recuadro "Importar claves API de otros
+  módulos": visible SOLO cuando hay claves pendientes (módulo con clave guardada + preset
+  del proveedor + proveedor NO conectado aquí) y desaparece al importar o al conectar el
+  proveedor por la vía normal. Verificado contra `aibridge_import_detect()` (lib/
+  aibridge.lib.php:455-477) y el render condicional de admin/config.php.
+- Sec-1-05 reescrita en es/en/fr con esa precisión + captura por idioma
+  (img/import-keys_{es,en,fr}.png, subidas por Sergi al servidor). Builds regenerados.
+- **Publicación DIFERIDA** (decisión Sergi): la sesión paralela de la guía TicketPlus
+  había reestructurado este árbol a las 11:57 sin saber que la guía ya estaba publicada.
+  Revertido con backup completo en /tmp/opencode/aibridge-paralela-backup-20261211/;
+  la información de importación de esa sesión ya vive en la estructura publicada.
+  Regla: SOLO una sesión escribe en este árbol a la vez; contrastar `git status` antes
+  de creer el estado del árbol.
+- Artículos 120/121/122 SIN tocar (siguen con el contenido del 10-dic); republicación
+  pendiente junto con la api_key regenerada el 11-dic (revocar tras publicar).

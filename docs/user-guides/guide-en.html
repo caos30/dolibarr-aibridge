@@ -194,18 +194,24 @@ module: two protocols serve every provider in the world.</p>
 <p><a id="sec-1-05"></a></p>
 <h2>Already have API keys in other modules? They arrive by themselves</h2>
 <div class="block">
-<p><strong>Scope</strong>: Providers tab → Import API keys from other modules section (admin/config.php).</p>
+<p><strong>Scope</strong>: Providers tab → Import API keys from other modules box (admin/config.php).</p>
 </div>
 <p>If your installation already uses AI modules —Assistants, AI Writer or TicketPlus— and
 they stored their own API keys, you do not need to reconfigure anything: <strong>each module
 migrates its keys to AI-Bridge on its own</strong>, once per company and non-destructively, as
 soon as it detects AI-Bridge installed (when the module is enabled or upgraded with
 AI-Bridge present).</p>
-<p>In a hurry to get them connected (for instance, if you installed AI-Bridge later)? The
-<strong>Import API keys from other modules</strong> section, at the bottom of the <strong>Providers</strong> tab,
-detects those keys and connects them <strong>with one click</strong> per row (<em>Import key</em> button),
-same result and same guarantee: the source constants of those modules are <strong>never
-modified</strong>, only read.</p>
+<p>In a hurry to get them connected (for instance, if you installed AI-Bridge later)? When
+any of those modules has a provider key stored whose provider is not connected here yet,
+AI-Bridge shows the <strong>"Import API keys from other modules"</strong> box at the bottom of the
+<strong>Providers</strong> tab: one row per key —with the key masked— and the <em>Import key</em> button that
+connects it <strong>in one click</strong>, same result and same guarantee: the source constants of
+those modules are <strong>never modified</strong>, only read.</p>
+<p class="a_c"><img src="https://imasdeweb.com/UserFiles/Image/2026/aibridge-user-guide/import-keys_en.png" alt="captura" /></p>
+<p>Not seeing it on your installation? That is not a bug: the box <strong>only shows up while
+there are keys pending import</strong>. As soon as you import them —or connect those providers
+the regular way— it empties out and disappears: that is why many installations never see
+it at all.</p>
 <p><a id="sec-1-06"></a></p>
 <h2>Managing each provider's models</h2>
 <div class="block">

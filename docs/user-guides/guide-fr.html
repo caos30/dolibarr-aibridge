@@ -205,7 +205,7 @@ fournisseurs du monde.</p>
 <p><a id="sec-1-05"></a></p>
 <h2>Vous aviez déjà des clés API dans d'autres modules ? Elles arrivent toutes seules</h2>
 <div class="block">
-<p><strong>Périmètre</strong> : onglet Fournisseurs → section Importer les clés API d'autres modules (admin/config.php).</p>
+<p><strong>Périmètre</strong> : onglet Fournisseurs → encadré Importer les clés API d'autres modules (admin/config.php).</p>
 </div>
 <p>Si votre installation utilise déjà des modules IA —Assistants, AI Writer ou TicketPlus—
 et qu'ils stockaient leurs propres clés API, inutile de tout reconfigurer : <strong>chaque
@@ -213,10 +213,17 @@ module migre ses clés vers AI-Bridge par lui-même</strong>, une seule fois par
 façon non destructive, dès qu'il détecte AI-Bridge installé (quand le module est activé
 ou mis à jour avec AI-Bridge présent).</p>
 <p>Pressé de les avoir connectées tout de suite (par exemple, si vous avez installé
-AI-Bridge après coup) ? La section <strong>Importer les clés API d'autres modules</strong>, au bas de
-l'onglet <strong>Fournisseurs</strong>, détecte ces clés et les connecte <strong>en un clic</strong> par ligne
-(bouton <em>Importer la clé</em>), avec le même résultat et la même garantie : les constantes
-d'origine de ces modules ne sont <strong>jamais modifiées</strong>, seulement lues.</p>
+AI-Bridge après coup) ? Quand l'un de ces modules a une clé de fournisseur enregistrée
+dont le fournisseur n'est pas encore connecté ici, AI-Bridge affiche en bas de l'onglet
+<strong>Fournisseurs</strong> l'encadré <strong>« Importer les clés API d'autres modules »</strong> : une ligne par
+clé —avec la clé masquée— et le bouton <em>Importer la clé</em> qui la connecte <strong>en un clic</strong>,
+avec le même résultat et la même garantie : les constantes d'origine de ces modules ne
+sont <strong>jamais modifiées</strong>, seulement lues.</p>
+<p class="a_c"><img src="https://imasdeweb.com/UserFiles/Image/2026/aibridge-user-guide/import-keys_fr.png" alt="captura" /></p>
+<p>Vous ne le voyez pas dans votre installation ? Ce n'est pas une anomalie : l'encadré
+<strong>ne s'affiche que tant qu'il y a des clés en attente d'importation</strong>. Dès que vous les
+importez —ou connectez ces fournisseurs par la voie normale— il se vide et disparaît :
+c'est pourquoi beaucoup d'installations ne l'ont jamais vu.</p>
 <p><a id="sec-1-06"></a></p>
 <h2>Gérer les modèles de chaque fournisseur</h2>
 <div class="block">

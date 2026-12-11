@@ -31,7 +31,7 @@ ENLAZAN. `Fuera` = decisión explícita de no entrar en la guía pública.
 | 11 | Tipos con verbo importan activos; 'other' queda oculto | sec-1-03 + sec-1-06 | paso + detalle |
 | 12 | Proveedor Custom (Ollama, LM Studio, vLLM, OpenRouter): protocolo + URL base | sec-1-04 | guía |
 | 13 | 2 conectores de protocolo + plugin fal.ai (por qué eso basta) | sec-1-04 (nota) | nota |
-| 14 | Claves de otros módulos: auto-migración del consumidor (one-shot por entity) + importador manual como red | sec-1-05 | guía |
+| 14 | Claves de otros módulos: auto-migración del consumidor (one-shot por entity) + importador manual como red (visible SOLO con claves pendientes; desaparece al importar o al conectar el proveedor por la vía normal) | sec-1-05 | guía |
 | 15 | usable/visible por modelo + checkbox maestro | sec-1-06 | guía |
 | 16 | Activar/ocultar EN BLOQUE por tipo + mostrar ocultos | sec-1-06 | guía |
 | 17 | Capacidades (visión/razonamiento/búsqueda web) heurística + override manual | sec-1-06 | guía |

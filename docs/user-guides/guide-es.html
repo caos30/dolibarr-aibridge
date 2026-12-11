@@ -196,18 +196,25 @@ módulo: solo dos protocolos sirven a todos los proveedores del mundo.</li>
 <p><a id="sec-1-05"></a></p>
 <h2>¿Ya tenías claves API en otros módulos? Llegan solas</h2>
 <div class="block">
-<p><strong>Ámbito</strong>: pestaña Proveedores → sección Importar claves API de otros módulos (admin/config.php).</p>
+<p><strong>Ámbito</strong>: pestaña Proveedores → recuadro Importar claves API de otros módulos (admin/config.php).</p>
 </div>
 <p>Si tu instalación ya usa módulos con IA —Assistants, AI Writer o TicketPlus— y ellos
 guardaban sus propias claves API, no tienes que reconfigurar nada: <strong>cada módulo migra
 sus claves a AI-Bridge por su cuenta</strong>, una sola vez por empresa y de forma no destructiva,
 en cuanto detecta AI-Bridge instalado (cuando el módulo se activa o se actualiza con
 AI-Bridge presente).</p>
-<p>¿Prisa por tenerlas conectadas ya (por ejemplo, si instalaste AI-Bridge después)? La
-sección <strong>Importar claves API de otros módulos</strong>, al pie de la pestaña <strong>Proveedores</strong>,
-detecta esas claves y las conecta <strong>con un clic</strong> por fila (botón <em>Importar clave</em>), con
-el mismo resultado y la misma garantía: las constantes originales de esos módulos
-<strong>nunca se modifican</strong>, solo se leen.</p>
+<p>¿Prisa por tenerlas conectadas ya (por ejemplo, si instalaste AI-Bridge después)? Cuando
+alguno de esos módulos tiene una clave de proveedor guardada cuyo proveedor aún no está
+conectado aquí, AI-Bridge muestra al pie de la pestaña <strong>Proveedores</strong> el recuadro
+<strong>"Importar claves API de otros módulos"</strong>: una fila por clave —con la clave enmascarada—
+y el botón <em>Importar clave</em> que la conecta <strong>con un clic</strong>, con el mismo resultado y la
+misma garantía: las constantes originales de esos módulos <strong>nunca se modifican</strong>, solo se
+leen.</p>
+<p class="a_c"><img src="https://imasdeweb.com/UserFiles/Image/2026/aibridge-user-guide/import-keys_es.png" alt="captura" /></p>
+<p>¿Que no lo ves en tu instalación? No es un error: el recuadro <strong>solo aparece mientras
+haya claves pendientes de importar</strong>. En cuanto importas las claves —o conectas esos
+proveedores por la vía normal— se queda vacío y desaparece: por eso en muchas
+instalaciones nunca llega a verse.</p>
 <p><a id="sec-1-06"></a></p>
 <h2>Gestionar los modelos de cada proveedor</h2>
 <div class="block">
