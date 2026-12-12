@@ -229,17 +229,22 @@ jobs:
           tail -12 activate-module.log | cut -c1-400 | while IFS= read -r line; do printf '::error::%s\n' "${line}"; done
 
       # The deterministic module tests: plain PHP files, no framework,
-      # no database, no network (the module's own convention: tests
-      # never fire real provider calls, they cost money). One process
-      # per file: a fatal in one file takes that file down, not the
-      # whole suite. The output is teed into a log the annotation step
-      # below surfaces, so a failing test file is readable from the
-      # checks page alone.
+      # no network (the module's own convention: tests never fire real
+      # provider calls, they cost money). The instance-dependent ones
+      # (emb_math, tool_roundtrip) bootstrap the real instance through
+      # their own ../../../master.inc.php, which only resolves inside
+      # the deployed copy, so the suite runs from htdocs/custom/<module>,
+      # not from the checkout; the pure ones (lang_keys) are
+      # location-agnostic. One process per file: a fatal in one file
+      # takes that file down, not the whole suite. The output is teed
+      # into a log the annotation step below surfaces, so a failing
+      # test file is readable from the checks page alone.
       - name: Run the deterministic module tests
         run: |
           set -o pipefail
           {
             set -euo pipefail
+            cd "${DOLIBARR_HTDOCS}/custom/${MODULE}"
             shopt -s nullglob
             files=(tests/*_test.php)
             if [ ${#files[@]} -eq 0 ]; then
