@@ -161,9 +161,13 @@ if [ "${dumpversion}" != "${target}" ]; then
 			# 24.0.0-25.0.0.sql adds): statements already applied fail
 			# with the classic idempotency errors (1050 table exists,
 			# 1060 duplicate column, 1061 duplicate index, 1062
-			# duplicate entry, 1091 index to drop missing). The import
-			# continues past them (--force) and counts them; every
-			# other error fails the setup below.
+			# duplicate entry, 1091 index to drop missing), and the
+			# scripts also clean up tables of the version being
+			# installed (a DROP INDEX on llx_projet_task_dependency)
+			# that the demo dump of the previous series does not
+			# carry: nothing to clean, the 1146 is tolerated too. The
+			# import continues past them (--force) and counts them;
+			# every other error fails the setup below.
 			# The scripts also carry the install-time placeholders of
 			# Dolibarr's migration engine: __ENTITY__ (the entity of the
 			# instance, 1 here), __DECRYPT('<field>')__ (the const column
@@ -177,7 +181,7 @@ if [ "${dumpversion}" != "${target}" ]; then
 				-e "s/__DECRYPT('\\([a-zA-Z_]*\\)')__/\\1/g" \
 				-e "s/__ENCRYPT('\\([a-zA-Z_]*\\)')__/'\\1'/g" \
 				"${mig}" | "${mysql[@]}" --force "${DB_NAME}" 2>"${errlog}" || true
-			unexpected=$(grep -avE '^(mysql: \[Warning\]|ERROR 10(50|60|61|62|91) \()' "${errlog}" || true)
+			unexpected=$(grep -avE '^(mysql: \[Warning\]|ERROR (10(50|60|61|62|91)|1146) \()' "${errlog}" || true)
 			tolerated=$(grep -acE '^ERROR ' "${errlog}" || true)
 			rm -f "${errlog}"
 			if [ -n "${unexpected}" ]; then
