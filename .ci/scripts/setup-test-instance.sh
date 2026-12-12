@@ -155,7 +155,28 @@ if [ "${dumpversion}" != "${target}" ]; then
 	for mig in "${DOLIBARR_HTDOCS}/install/mysql/migration/${dumpversion}-"*.sql; do
 		if [ -e "${mig}" ]; then
 			echo "Applying migration $(basename "${mig}")"
-			sed 's/--noqa:/-- noqa:/g' "${mig}" | "${mysql[@]}" "${DB_NAME}"
+			# The demo dump can drift ahead of parts of the migration
+			# scripts (the 24.0.0 dump of the beta leg already carries,
+			# e.g., the entity column of llx_product_lot that
+			# 24.0.0-25.0.0.sql adds): statements already applied fail
+			# with the classic idempotency errors (1050 table exists,
+			# 1060 duplicate column, 1061 duplicate index, 1062
+			# duplicate entry, 1091 index to drop missing). The import
+			# continues past them (--force) and counts them; every
+			# other error fails the setup below.
+			errlog=$(mktemp)
+			sed 's/--noqa:/-- noqa:/g' "${mig}" | "${mysql[@]}" --force "${DB_NAME}" 2>"${errlog}" || true
+			unexpected=$(grep -avE '^(mysql: \[Warning\]|ERROR 10(50|60|61|62|91) \()' "${errlog}" || true)
+			tolerated=$(grep -acE '^ERROR ' "${errlog}" || true)
+			rm -f "${errlog}"
+			if [ -n "${unexpected}" ]; then
+				echo "ERROR: migration $(basename "${mig}") failed beyond already-applied statements:" >&2
+				printf '%s\n' "${unexpected}" | head -n 5 >&2
+				exit 1
+			fi
+			if [ "${tolerated}" -gt 0 ]; then
+				echo "  ${tolerated} statement(s) of the migration were already applied (tolerated)"
+			fi
 		fi
 	done
 fi
