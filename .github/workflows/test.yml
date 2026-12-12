@@ -1,25 +1,31 @@
-# Instance tests of the module against a real Dolibarr, on the two
-# pinned legs of the compatibility matrix: the supported release and
-# the latest 25.0 beta branch (develop). Each leg builds its own
-# instance (MariaDB service, Dolibarr sources and demo dump held by the
-# actions/cache entry, demo dump retagged with install/step5.php,
-# conf.php with forced authentication), deploys the module as a real
-# copy, activates it, runs the deterministic module tests of tests/
-# (one process per file) and the page smoke over the admin pages the
-# module adds.
+# Instance tests of the module against a real Dolibarr, on the three
+# pinned legs of the compatibility matrix: the minimum Dolibarr of the
+# module descriptor (15.0, latest tag of the series), the supported
+# release and the latest 25.0 beta branch (develop). Each leg builds
+# its own instance (MariaDB service, Dolibarr sources and demo dump
+# held by the actions/cache entry, demo dump retagged with
+# install/step5.php, conf.php with forced authentication), deploys the
+# module as a real copy, activates it, runs the deterministic module
+# tests of tests/ (one process per file) and the page smoke over the
+# admin pages the module adds.
 #
-# Both legs load the same demo dump of the 24.0 series
-# (mysqldump_dolibarr_24.0.0.sql, still shipped by the develop branch):
-# - the supported leg retags it to the release tag (the whole upgrade,
-#   proven by the guard step);
+# Each leg loads the demo dump of the Dolibarr series it tests, named
+# per leg by DOLIBARR_DEMO_DUMP_VERSION:
+# - the min leg (15.0.3) loads the dump of its own series
+#   (mysqldump_dolibarr_15.0.0.sql, shipped at the 15.0.x tags) and
+#   retags it to the release tag (the whole upgrade, proven by the
+#   guard step);
+# - the supported leg does the same on the 24.0 series
+#   (mysqldump_dolibarr_24.0.0.sql, still shipped by the develop
+#   branch);
 # - the beta leg applies the migration scripts of its checkout first
 #   (24.0.0-25.0.0.sql), then retags to the DOL_VERSION of the branch
-#   (derived from htdocs/version.inc.php, never hardcoded).
+#   (derived from the checkout itself, never hardcoded).
 #
 # The instance setup (MariaDB service, conf.php with forced
 # authentication) follows mdeweerd/dolibarr-extraitcompte, adapted to
-# the two-leg matrix: the repository root IS the module, deployed as a
-# real copy in htdocs/custom the way a developer does it.
+# the multi-leg matrix: the repository root IS the module, deployed as
+# a real copy in htdocs/custom the way a developer does it.
 name: test
 permissions:
   contents: read
@@ -36,10 +42,6 @@ env:
   MODULE: aibridge
   MODULE_CLASS: modAibridge
   RIGHTS_CLASS: aibridge
-  # Demo dump both legs load (DOLIBARR_DEMO_DUMP_VERSION): the 24.0
-  # series dump, shipped at the 24.0.x tags and still by the develop
-  # branch (no 25.0 dump exists yet).
-  DOLIBARR_DEMO_DUMP_VERSION: "24.0.0"
 
   DB_HOST: 127.0.0.1
   DB_PORT: "3306"
@@ -51,21 +53,36 @@ jobs:
   phpunit-smoke:
     runs-on: ubuntu-latest
     strategy:
-      # Both legs report: a failure on the beta branch must not hide
-      # (or be hidden by) the state of the supported release.
+      # All legs report: a failure on one leg must not hide (or be
+      # hidden by) the state of the others.
       fail-fast: false
       matrix:
         include:
+          # Floor of the compatibility matrix: the minimum Dolibarr
+          # of the module descriptor (need_dolibarr_version 15),
+          # tested at the latest tag of the series. Dump and PHP are
+          # per leg: the dump of its own series (15.0.0, shipped at
+          # the 15.0.x tags) and the PHP of that era (8.1; the module
+          # floor is PHP 7.4).
+          - leg: min-15.0
+            dolibarr_test_ref: "15.0.3"
+            dolibarr_demo_dump_version: "15.0.0"
+            php_test_version: "8.1"
           # Supported release: exact tag of the series the analysis
           # runs against.
           - leg: supported
             dolibarr_test_ref: "24.0.4"
+            dolibarr_demo_dump_version: "24.0.0"
+            php_test_version: "8.3"
           # Latest 25.0 beta branch: the module stays installable and
           # its pages keep opening on the upcoming major.
           - leg: beta-25.0
             dolibarr_test_ref: "develop"
+            dolibarr_demo_dump_version: "24.0.0"
+            php_test_version: "8.3"
     env:
       DOLIBARR_TEST_REF: ${{ matrix.dolibarr_test_ref }}
+      DOLIBARR_DEMO_DUMP_VERSION: ${{ matrix.dolibarr_demo_dump_version }}
     services:
       mariadb:
         image: mariadb:11.4
@@ -111,18 +128,18 @@ jobs:
           tar -xzf /tmp/dolibarr.tar.gz -C "${DOLIBARR_ROOT}" --strip-components=1
           rm -f /tmp/dolibarr.tar.gz
           # The release tarball export-ignores dev/, so the demo dump is
-          # fetched separately from the blob at the same ref. Both legs
-          # load the dump named by DOLIBARR_DEMO_DUMP_VERSION.
+          # fetched separately from the blob at the same ref. Each leg
+          # loads the dump named by its DOLIBARR_DEMO_DUMP_VERSION.
           mkdir -p "${DOLIBARR_ROOT}/dev/initdemo"
           curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors --continue-at - \
             -o "${DOLIBARR_ROOT}/dev/initdemo/mysqldump_dolibarr_${DOLIBARR_DEMO_DUMP_VERSION}.sql" \
             "https://raw.githubusercontent.com/Dolibarr/dolibarr/${ref}/dev/initdemo/mysqldump_dolibarr_${DOLIBARR_DEMO_DUMP_VERSION}.sql"
 
       # Fail loudly when a retag or migration path would be unsound:
-      # - supported leg (release tag): the demo dump is the .0 of the
-      #   series, so the tag must carry no x.y.z migration scripts
-      #   within the same minor series (the retag is the whole
-      #   upgrade).
+      # - release-tag legs (min 15.0.x, supported 24.0.x): the demo dump
+      #   is the .0 of the series, so the tag must carry no x.y.z
+      #   migration scripts within the same minor series (the retag
+      #   is the whole upgrade).
       # - beta leg (develop): the dump version is behind the branch,
       #   so the checkout MUST carry the migration scripts that lead
       #   from the dump to the branch (setup-test-instance.sh applies
@@ -155,21 +172,25 @@ jobs:
       # Dolibarr documents its maximum PHP version in
       # htdocs/install/check.php ($arrayphpmaxversionwarning); the enforce
       # step below fails clearly if the pinned PHP ever exceeds it.
+      # Dolibarr 15 documents none there (only the minimum): the leg
+      # then relies on its matrix-pinned PHP, and the enforce step
+      # skips with a clear line.
       - name: Derive max PHP version from the Dolibarr sources
         run: |
           max=$(sed -n 's/.*\$arrayphpmaxversionwarning\s*=\s*array\s*(\s*\([0-9]\+\)\s*,\s*\([0-9]\+\).*/\1.\2/p' \
             "${DOLIBARR_ROOT}/htdocs/install/check.php")
-          if [ -z "${max}" ]; then
-            echo "Could not extract \$arrayphpmaxversionwarning from check.php"
-            exit 1
+          if [ -n "${max}" ]; then
+            echo "DOLIBARR_MAX_PHP=${max}" >> "${GITHUB_ENV}"
+            echo "Dolibarr ${DOLIBARR_TEST_REF} max PHP: ${max}"
+          else
+            echo "DOLIBARR_MAX_PHP=" >> "${GITHUB_ENV}"
+            echo "Dolibarr ${DOLIBARR_TEST_REF} documents no max PHP in check.php; the matrix-pinned PHP applies"
           fi
-          echo "DOLIBARR_MAX_PHP=${max}" >> "${GITHUB_ENV}"
-          echo "Dolibarr ${DOLIBARR_TEST_REF} max PHP: ${max}"
 
-      - name: Set up PHP 8.3
+      - name: Set up PHP ${{ matrix.php_test_version }}
         uses: shivammathur/setup-php@v2
         with:
-          php-version: "8.3"
+          php-version: ${{ matrix.php_test_version }}
           extensions: mysqli, gd, intl, zip, mbstring, curl, xml
           coverage: none
       - run: |
@@ -178,6 +199,10 @@ jobs:
 
       - name: Enforce Dolibarr max PHP version
         run: |
+          if [ -z "${DOLIBARR_MAX_PHP:-}" ]; then
+            echo "No documented max PHP for Dolibarr ${DOLIBARR_TEST_REF}: enforcing the matrix pin only"
+            exit 0
+          fi
           installed=$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')
           if php -r 'exit(version_compare(PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION, getenv("DOLIBARR_MAX_PHP"), ">"));'; then
             echo "OK: PHP ${installed} does not exceed Dolibarr max ${DOLIBARR_MAX_PHP}"
