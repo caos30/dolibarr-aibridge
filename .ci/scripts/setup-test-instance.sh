@@ -64,7 +64,9 @@ fi
 echo "Loading ${dump} into ${DB_NAME}"
 # Dumps taken with a MySQL client open in sandbox mode carry a directive
 # the MariaDB client refuses at line 1; it is dropped when present.
-sed '1{/enable the sandbox mode/d;}' "${dump}" | "${mysql[@]}" "${DB_NAME}"
+# sqlfluff "--noqa:" pragmas (no space after --) get the space MariaDB
+# needs to see a comment, here as in the migrations below.
+sed -e '1{/enable the sandbox mode/d;}' -e 's/--noqa:/-- noqa:/g' "${dump}" | "${mysql[@]}" "${DB_NAME}"
 
 # The tests write documents: the demo umask is the one of the machine it
 # was dumped on, and a stricter one makes the generation fail on a file
@@ -153,7 +155,7 @@ if [ "${dumpversion}" != "${target}" ]; then
 	for mig in "${DOLIBARR_HTDOCS}/install/mysql/migration/${dumpversion}-"*.sql; do
 		if [ -e "${mig}" ]; then
 			echo "Applying migration $(basename "${mig}")"
-			"${mysql[@]}" "${DB_NAME}" < "${mig}"
+			sed 's/--noqa:/-- noqa:/g' "${mig}" | "${mysql[@]}" "${DB_NAME}"
 		fi
 	done
 fi
