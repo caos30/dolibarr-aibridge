@@ -47,13 +47,14 @@ if (!$htdocs || !file_exists($htdocs . '/master.inc.php') || !$module) {
 require_once $htdocs . '/master.inc.php';
 
 // The module's own enabled check is $conf-><module>->enabled (Dolibarr 15
-// compatibility discipline); isModEnabled() is printed for information.
+// compatibility discipline); isModEnabled() is printed for information,
+// and only where Dolibarr defines it (Dolibarr 15 does not).
 $constname = 'MAIN_MODULE_' . strtoupper($module);
 $value = getDolGlobalString($constname);
 $enabled = isset($conf->{$module}) && !empty($conf->{$module}->enabled);
 echo 'Precheck: const ' . $constname . ' = ' . ($value !== '' ? $value : '(not set)')
 	. ', $conf->' . $module . '->enabled = ' . ($enabled ? 'yes' : 'no')
-	. ', isModEnabled(' . $module . ') = ' . (isModEnabled($module) ? 'yes' : 'no')
+	. ', isModEnabled(' . $module . ') = ' . (function_exists('isModEnabled') ? (isModEnabled($module) ? 'yes' : 'no') : 'n/a')
 	. ', entity = ' . (int) $conf->entity . "\n";
 
 // The const rows themselves, whatever their entity or spelling: this
