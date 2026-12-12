@@ -25,8 +25,7 @@ code.
   version moves to docs/archive/ first. The task files of a branch may
   refer to the TODO/PLAN files of the branch it forked from (write
   the reference at the top of the file).
-- CI: .github/workflows/ (lint.yml, analyse.yml, test.yml,
-  ai-analysis.yml), scripts and analyser stubs in .ci/, analysers
+- CI: .github/workflows/ (lint.yml, analyse.yml, test.yml), scripts and analyser stubs in .ci/, analysers
   configured by phpstan.neon.dist and .phan/config.php.
 - The module lives at the ROOT of this repository; in CI it is deployed
   as a real copy into htdocs/custom/aibridge/ (test.yml).
