@@ -164,8 +164,19 @@ if [ "${dumpversion}" != "${target}" ]; then
 			# duplicate entry, 1091 index to drop missing). The import
 			# continues past them (--force) and counts them; every
 			# other error fails the setup below.
+			# The scripts also carry the install-time placeholders of
+			# Dolibarr's migration engine: __ENTITY__ (the entity of the
+			# instance, 1 here), __DECRYPT('<field>')__ (the const column
+			# itself on this unencrypted instance) and __ENCRYPT('<value>')__
+			# (the quoted value). The raw mysql client cannot run them;
+			# they are substituted here the way the engine does on a
+			# plain single-entity instance.
 			errlog=$(mktemp)
-			sed 's/--noqa:/-- noqa:/g' "${mig}" | "${mysql[@]}" --force "${DB_NAME}" 2>"${errlog}" || true
+			sed -e 's/--noqa:/-- noqa:/g' \
+				-e 's/__ENTITY__/1/g' \
+				-e "s/__DECRYPT('\\([a-zA-Z_]*\\)')__/\\1/g" \
+				-e "s/__ENCRYPT('\\([a-zA-Z_]*\\)')__/'\\1'/g" \
+				"${mig}" | "${mysql[@]}" --force "${DB_NAME}" 2>"${errlog}" || true
 			unexpected=$(grep -avE '^(mysql: \[Warning\]|ERROR 10(50|60|61|62|91) \()' "${errlog}" || true)
 			tolerated=$(grep -acE '^ERROR ' "${errlog}" || true)
 			rm -f "${errlog}"
