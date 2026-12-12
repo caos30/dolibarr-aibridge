@@ -51,7 +51,7 @@ env:
 
 jobs:
   phpunit-smoke:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       # All legs report: a failure on one leg must not hide (or be
       # hidden by) the state of the others.
@@ -62,21 +62,25 @@ jobs:
           # of the module descriptor (need_dolibarr_version 15),
           # tested at the latest tag of the series. Dump and PHP are
           # per leg: the dump of its own series (15.0.0, shipped at
-          # the 15.0.x tags) and the PHP of that era (8.1; the module
-          # floor is PHP 7.4).
+          # the 15.0.x tags) and the module's claimed PHP floor (7.4),
+          # on ubuntu-22.04: the last runner image that provides it
+          # (GitHub deprecates the image until April 2027).
           - leg: min-15.0
+            os: ubuntu-22.04
             dolibarr_test_ref: "15.0.3"
             dolibarr_demo_dump_version: "15.0.0"
-            php_test_version: "8.1"
+            php_test_version: "7.4"
           # Supported release: exact tag of the series the analysis
           # runs against.
           - leg: supported
+            os: ubuntu-latest
             dolibarr_test_ref: "24.0.4"
             dolibarr_demo_dump_version: "24.0.0"
             php_test_version: "8.3"
           # Latest 25.0 beta branch: the module stays installable and
           # its pages keep opening on the upcoming major.
           - leg: beta-25.0
+            os: ubuntu-latest
             dolibarr_test_ref: "develop"
             dolibarr_demo_dump_version: "24.0.0"
             php_test_version: "8.3"
