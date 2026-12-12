@@ -1,0 +1,5 @@
+# PLACEHOLDER: no PHPStan baseline yet. The first analyse run
+# (.github/workflows/analyse.yml) generates the real snapshot with
+# --generate-baseline and commits it back to the branch.
+parameters:
+	ignoreErrors: []
