@@ -500,3 +500,26 @@ dev, no release) → **debut Dolistore = 24.0.0 sobre dolibarr24**.
   de creer el estado del árbol.
 - Artículos 120/121/122 SIN tocar (siguen con el contenido del 10-dic); republicación
   pendiente junto con la api_key regenerada el 11-dic (revocar tras publicar).
+- GO de Sergi el mismo día: parche PUBLICADO (articles_update ×3, roundtrip 0-diff,
+  capturas import-keys vivas). api_key 11-dic sigue activa → revocar ya. Las marcas de
+  estado en README/doc.md se commitan con el ciclo que las produce (36db780 + el commit del 12-dic).
+
+## Sesión 12-dic-2026: respuesta al foro (core AI/MCP)
+
+- Tras el anuncio, sonikf (autor del módulo IA/MCP de core: experimental en v24, target v25,
+  issue #38356) preguntó en el hilo si lo habíamos visto. Respuesta redactada
+  (docs/forum-reply-core-ai-{en,fr}.md): reconocimiento genuino de su trabajo + posicionamiento
+  NO defensivo — restricciones reales (clientes Dolistore en 15–24, PHP 7.4+, ~3 años de código
+  en producción en TicketPlus/Assistants, extracción no reescritura) + perfiles distintos que
+  coexisten (core = MCP/assistant DENTRO de Dolibarr; aibridge = capa de conectividad para
+  autores de módulos, con endpoints locales que casan con su requisito de privacidad) + oferta
+  de intercambiar hallazgos de robustez y explorar un puente futuro. Archivos sin commit.
+- Lección de comunidad (Sergi): los boards EN y FR del foro son comunidades DISTINTAS (poco
+  solape; el FR concentra devs del core + francofonía africana, volumen igual o mayor). Los
+  follow-ups se adaptan por board y NO se traducen de un hilo a otro. FR: post proactivo
+  (docs/forum-followup-core-ai-fr.md) que anticipa «¿por qué no el módulo del core?» rindiendo
+  honores al proyecto (#38356) y justificando AI-Bridge. Archivos sin commit.
+- Segunda réplica de sonikf: anima a participar en la conversación del core (roll forward sin
+  conflictos/duplicación) y PIDE documentar los quirks de proveedores. Hecho: PROVIDER-NOTES.md
+  nuevo en raíz (10 notas curadas, EN, público) + respuesta docs/forum-reply2-core-ai-en.md
+  (compromiso de seguir la conversación + enlace a las notas). PROVIDER-NOTES.md público en GitHub tras el commit del 12-dic; Sergi pega la respuesta en el hilo EN.

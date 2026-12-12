@@ -107,12 +107,9 @@ texto y enlaza a Releases de GitHub).
 
 ## Pendientes
 
-- **Republicar parche import-keys** (11-dic): la fuente es/en/fr de `10-parte-1/05-importar-claves`
-  ya lleva la precisión del recuadro (visible SOLO con claves pendientes; desaparece al importar
-  o al conectar el proveedor por la vía normal) + capturas `img/import-keys_*.png` (en servidor,
-  200). Builds regenerados con el parche. **Publicación DIFERIDA** por decisión de Sergi tras la
-  colisión de sesiones del 11-dic (ver §Incidente).
-- ⚠️ **REVOCAR la nueva api_key** (regenerada 11-dic) justo después de esa republicación.
+- ~~Republicar parche import-keys~~ — **HECHO 11-dic** (articles_update ×3, roundtrip 0-diff,
+  capturas import-keys_* vivas en los 3 artículos). La api_key regenerada el 11-dic sigue
+  ACTIVA → **REVOCAR YA** (la publicación era la última acción que la necesitaba).
 - ~~Packaging~~ — DECIDIDO (Sergi 10-dic): los ZIPs de release EXCLUYEN `docs/user-guides/`
   (no aportan al instalador y ocupan). Aplicarlo en cada empaquetado.
 - Fase 2 (opcional, patrón TicketPlus): chatbot sobre la propia guía con las secciones Q&A.
