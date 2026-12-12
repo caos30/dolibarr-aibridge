@@ -96,7 +96,10 @@ for page in "${pages[@]}"; do
 		expect=''
 		case "${page}" in
 			*/admin/config.php) expect='name="connect[' ;;
-			*/admin/defaults.php) expect='name="def_chat"' ;;
+			# The def_<verb> selects appear only when a provider exposes
+			# usable models; the CI fixture has none, so the always-printed
+			# form is the marker of the page.
+			*/admin/defaults.php) expect='name="aibridge_defaults"' ;;
 			*/admin/tester.php) expect='name="prompt"' ;;
 			*/admin/calls.php) expect='name="f_provider"' ;;
 			*/admin/changelog.php) expect='MODULE CHANGELOG' ;;
