@@ -15,17 +15,19 @@
 # Loads the demo database into the MariaDB service and writes conf.php,
 # so the test workflow can run the module against a real Dolibarr.
 # Provenance: mdeweerd/dolibarr-extraitcompte
-# .ci/scripts/setup-test-instance.sh, adapted for the two legs of
+# .ci/scripts/setup-test-instance.sh, adapted for the legs of
 # .github/workflows/test.yml:
-# - supported: DOLIBARR_TEST_REF is a release tag (24.0.x). The demo dump
-#   of the series is retagged to the tag with install/step5.php, the
-#   whole upgrade (the workflow guard proved the series carries no
-#   x.y.z migration scripts).
+# - release-tag legs (min 15.0.x, supported 24.0.x): DOLIBARR_TEST_REF is
+#   a release tag. The demo dump of the series is retagged to the tag
+#   with install/step5.php, the whole upgrade (the workflow guard proved
+#   the series carries no x.y.z migration scripts).
 # - beta: DOLIBARR_TEST_REF is the develop branch (DOL_VERSION 25.0.0-beta,
 #   still shipping the 24.0.0 demo dump). The migration scripts of the
 #   checkout are applied first (24.0.0-25.0.0.sql), then the retag.
-# The target version is always derived from the checkout itself
-# (htdocs/version.inc.php), never hardcoded.
+# The target version is always derived from the checkout itself, never
+# hardcoded: Dolibarr from ~18 on defines DOL_VERSION in
+# htdocs/version.inc.php, older series (15.0) inside
+# htdocs/filefunc.inc.php; both layouts are read.
 set -euo pipefail
 
 : "${DB_HOST:=127.0.0.1}" ; : "${DB_PORT:=3306}" ; : "${DB_NAME:=dolibarr}"
@@ -51,8 +53,8 @@ done
 "${mysql[@]}" -e "CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\` CHARACTER SET utf8 COLLATE utf8_unicode_ci;"
 
 # The workflow downloads the demo dump into dev/initdemo (the release
-# tarball export-ignores dev/); both legs currently load the dump of the
-# 24.0 series, named by DOLIBARR_DEMO_DUMP_VERSION.
+# tarball export-ignores dev/); each leg loads the dump of the Dolibarr
+# series it tests, named by DOLIBARR_DEMO_DUMP_VERSION.
 dump="${root}/dev/initdemo/mysqldump_dolibarr_${dumpversion}.sql"
 if [ ! -f "${dump}" ]; then
 	echo "ERROR: no demo dump ${dump}" >&2
@@ -122,8 +124,19 @@ PHPCONF
 # The target version is what this checkout carries (a tag leg retags to
 # the tag, a branch leg to the DOL_VERSION of the branch, e.g.
 # 25.0.0-beta): main.inc.php redirects every page to the install screen
-# while MAIN_VERSION_LAST_UPGRADE differs from DOL_VERSION.
-target=$(php -r 'require "'"${DOLIBARR_HTDOCS}"'/version.inc.php"; echo DOL_VERSION;')
+# while MAIN_VERSION_LAST_UPGRADE differs from DOL_VERSION. Dolibarr
+# from ~18 on carries DOL_VERSION in htdocs/version.inc.php; older
+# series (15.0) define it inside htdocs/filefunc.inc.php. Both layouts
+# are read, the value is never hardcoded.
+if [ -f "${DOLIBARR_HTDOCS}/version.inc.php" ]; then
+	target=$(php -r 'require "'"${DOLIBARR_HTDOCS}"'/version.inc.php"; echo DOL_VERSION;')
+else
+	target=$(sed -n "s/.*define('DOL_VERSION', '\([^']*\)').*/\1/p" "${DOLIBARR_HTDOCS}/filefunc.inc.php" | head -n 1)
+fi
+if [ -z "${target}" ]; then
+	echo "ERROR: no DOL_VERSION found in this checkout (version.inc.php, filefunc.inc.php)." >&2
+	exit 1
+fi
 echo "Target Dolibarr version of this checkout: ${target} (ref ${DOLIBARR_TEST_REF})"
 
 # A restored sources cache also restores documents/install.lock from the
